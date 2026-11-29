@@ -5,6 +5,13 @@ All notable changes to `secret-age-tracker` (`packages/secret_age`) are document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-11-29
+
+### Changed
+
+- Added a Vault reader that reports the age of the runtime secrets in OCI Vault (tnoff/terraform#341), from the time the current version of each secret was created. Metadata only: it lists secrets tagged Purpose=runtime-secrets and their versions and never fetches a value. Off unless ENABLE_VAULT_READER=true.
+- OCI authentication, date handling and grading moved into a shared module used by both the IAM and Vault readers.
+
 ## [0.1.2] - 2026-11-26
 
 ### Changed
