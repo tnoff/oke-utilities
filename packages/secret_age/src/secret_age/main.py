@@ -15,6 +15,7 @@ from .discord_report import send_report
 from .readers import k8s as k8s_reader
 from .readers import layer1_ledger as layer1_reader
 from .readers import oci_iam as oci_reader
+from .readers import vault as vault_reader
 
 logger = getLogger(__name__)
 
@@ -48,6 +49,12 @@ def main() -> int:
             findings.extend(layer1_reader.read_findings(cfg))
         except Exception:  # pylint: disable=broad-except
             logger.exception("Layer-1 ledger reader failed — continuing with other readers")
+
+    if cfg.enable_vault_reader:
+        try:
+            findings.extend(vault_reader.read_findings(cfg))
+        except Exception:  # pylint: disable=broad-except
+            logger.exception("Vault reader failed — continuing with other readers")
 
     report = aggregate(findings)
     send_report(cfg.discord_webhook_url, report)

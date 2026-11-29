@@ -29,6 +29,9 @@ class SecretAgeConfig:
     enable_oci_reader: bool = True
     enable_k8s_reader: bool = True
     enable_layer1_reader: bool = True
+    # Runtime secrets vault (tnoff/terraform#341). Off by default so an image rolled out
+    # before its IAM policy exists does not start failing; the CronJob turns it on.
+    enable_vault_reader: bool = False
 
     @classmethod
     def from_env(cls) -> "SecretAgeConfig":
@@ -42,4 +45,5 @@ class SecretAgeConfig:
             enable_oci_reader=os.getenv("ENABLE_OCI_READER", "true").lower() == "true",
             enable_k8s_reader=os.getenv("ENABLE_K8S_READER", "true").lower() == "true",
             enable_layer1_reader=os.getenv("ENABLE_LAYER1_READER", "true").lower() == "true",
+            enable_vault_reader=os.getenv("ENABLE_VAULT_READER", "false").lower() == "true",
         )

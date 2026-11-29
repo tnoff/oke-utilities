@@ -23,6 +23,7 @@ LAYER_TITLES = {
     Layer.K8S_SECRET: "Kubernetes Secrets",
     Layer.SEALED_SECRET: "SealedSecrets + GitLab PATs",
     Layer.LAYER1_LEDGER: "Layer-1 admin tfvars (operator-tracked)",
+    Layer.VAULT: "OCI Vault runtime secrets",
 }
 
 

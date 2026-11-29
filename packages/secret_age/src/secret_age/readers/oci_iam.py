@@ -6,14 +6,14 @@ sub-resources), either on the user behind the mounted ~/.oci/config or on the
 federated ServiceAccount's policy when run as a resource principal.
 """
 
-import os
 from datetime import date, datetime, timezone
 from logging import getLogger
 
 import oci
 
 from ..config import SecretAgeConfig
-from ..finding import Finding, Layer, Severity
+from ..finding import Finding, Layer
+from ._common import build_client, grade as _grade, to_date as _to_date
 
 logger = getLogger(__name__)
 
@@ -24,23 +24,6 @@ logger = getLogger(__name__)
 # report intentionally doesn't restate them.
 
 
-def _grade(age_days: int, cfg: SecretAgeConfig) -> Severity:
-    if age_days >= cfg.rotate_days:
-        return Severity.ROTATE
-    if age_days >= cfg.warn_days:
-        return Severity.WARN
-    return Severity.OK
-
-
-def _to_date(time_created) -> date:
-    """OCI SDK returns datetimes; coerce to date."""
-    if isinstance(time_created, datetime):
-        return time_created.date()
-    if isinstance(time_created, str):
-        return datetime.fromisoformat(time_created.replace("Z", "+00:00")).date()
-    return date.today()
-
-
 def read_findings(cfg: SecretAgeConfig) -> list[Finding]:
     """Enumerate every IAM credential in the tenancy and report ages."""
     if not cfg.oci_tenancy_ocid:
@@ -48,12 +31,7 @@ def read_findings(cfg: SecretAgeConfig) -> list[Finding]:
         return []
 
     today = datetime.now(timezone.utc).date()
-    # Resource principal when the pod carries an rpst sidecar, otherwise ~/.oci/config.
-    if os.getenv("OCI_RESOURCE_PRINCIPAL_VERSION"):
-        signer = oci.auth.signers.get_resource_principals_signer()
-        identity = oci.identity.IdentityClient({"region": signer.region}, signer=signer)
-    else:
-        identity = oci.identity.IdentityClient(oci.config.from_file())
+    identity = build_client(oci.identity.IdentityClient)
 
     findings: list[Finding] = []
     users = oci.pagination.list_call_get_all_results(
