@@ -11,6 +11,7 @@ class Layer(str, Enum):
     K8S_SECRET = "k8s-secret"  # nosec B105 — enum label, not a credential
     SEALED_SECRET = "sealed-secret"  # nosec B105 — enum label, not a credential
     LAYER1_LEDGER = "layer1-ledger"
+    VAULT = "vault"
 
 
 class Severity(str, Enum):
