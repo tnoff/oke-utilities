@@ -7,12 +7,13 @@ from unittest.mock import Mock, patch
 from secret_age.finding import Severity
 from secret_age.readers.k8s import (
     read_findings, _grade, _to_date, ANNOTATION_KEY, EXPIRES_ANNOTATION,
-    SENTINEL, _SKIP_SECRET_TYPES,
+    SENTINEL, _SKIP_SECRET_TYPES, ESO_MANAGED_LABEL,
 )
 
 
-def _secret(name, namespace, type_="Opaque", annotations=None, created=None):
+def _secret(name, namespace, type_="Opaque", annotations=None, created=None, labels=None):
     meta = Mock()
+    meta.labels = labels or {}
     meta.name = name
     meta.namespace = namespace
     meta.annotations = annotations or {}
@@ -50,6 +51,32 @@ def test_read_findings_skips_system_secret_types(cfg):
          patch("secret_age.readers.k8s.client.CoreV1Api", return_value=_api_with(secrets)):
         findings = read_findings(cfg)
     assert findings == []
+
+
+def test_read_findings_skips_eso_managed_secrets(cfg):
+    # An adopted Secret keeps its frozen last-rotated annotation; the Vault reader ages it.
+    secrets = [
+        _secret("rpst-exchange-creds", "monitoring",
+                annotations={ANNOTATION_KEY: "2025-01-01"},
+                labels={ESO_MANAGED_LABEL: "true"}),
+        _secret("kept", "monitoring", annotations={ANNOTATION_KEY: "2025-01-01"},
+                labels={ESO_MANAGED_LABEL: "false"}),
+    ]
+    with patch("secret_age.readers.k8s.load_k8s_config"), \
+         patch("secret_age.readers.k8s.client.CoreV1Api", return_value=_api_with(secrets)):
+        findings = read_findings(cfg)
+    assert [f.identifier for f in findings] == ["kept (monitoring/)"]
+
+
+def test_read_findings_eso_managed_secret_still_reports_expiry(cfg):
+    soon = (datetime.now(timezone.utc) + timedelta(days=5)).date().isoformat()
+    secrets = [_secret("tok", "ns", annotations={EXPIRES_ANNOTATION: soon},
+                       labels={ESO_MANAGED_LABEL: "true"})]
+    with patch("secret_age.readers.k8s.load_k8s_config"), \
+         patch("secret_age.readers.k8s.client.CoreV1Api", return_value=_api_with(secrets)):
+        findings = read_findings(cfg)
+    assert len(findings) == 1
+    assert "[expiry]" in findings[0].identifier
 
 
 def test_read_findings_unknown_sentinel_surfaces(cfg):

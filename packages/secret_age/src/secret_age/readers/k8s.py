@@ -1,6 +1,8 @@
 """K8s Secret reader: list every Secret in the cluster, prefer the
 `secret-age-tracker.tnoff/last-rotated` annotation over creationTimestamp.
 
+Secrets reconciled by External Secrets Operator are skipped (the Vault reader ages them).
+
 Sentinel value `"unknown"` (set on every terraform-managed Secret as
 the initial seed) means "no recorded rotation" — surfaced in the
 report as a separate Severity.UNKNOWN bucket, never as age 0.
@@ -24,6 +26,13 @@ logger = getLogger(__name__)
 ANNOTATION_KEY = "secret-age-tracker.tnoff/last-rotated"
 EXPIRES_ANNOTATION = "secret-age-tracker.tnoff/expires-at"
 SENTINEL = "unknown"
+
+# External Secrets Operator puts this label on every Secret it reconciles (including
+# creationPolicy Merge, where it adopts an existing Secret). Such a Secret's value comes
+# from the runtime vault, which the Vault reader ages by the secret's current version
+# time, so its annotation (frozen at adoption) and creationTimestamp say nothing about
+# rotation and reporting it here would duplicate the vault finding with a wrong age.
+ESO_MANAGED_LABEL = "reconcile.external-secrets.io/managed"
 
 # K8s system Secrets — service-account tokens, helm releases, sealed-secrets
 # encryption keys — don't represent operator-rotated credentials and just
@@ -116,6 +125,9 @@ def read_findings(cfg: SecretAgeConfig) -> list[Finding]:
         expiry = _expiry_finding(s, annotations, today, cfg)
         if expiry is not None:
             findings.append(expiry)
+
+        if (s.metadata.labels or {}).get(ESO_MANAGED_LABEL) == "true":
+            continue  # aged by the Vault reader (see ESO_MANAGED_LABEL)
 
         if annotated == SENTINEL:
             # Initial-seed sentinel — surface for the operator to fill in.

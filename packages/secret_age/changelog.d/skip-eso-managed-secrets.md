@@ -1,0 +1,1 @@
+The Kubernetes Secret reader now skips Secrets that External Secrets Operator reconciles (label reconcile.external-secrets.io/managed=true), because the Vault reader already ages them from the secret's current version and an adopted Secret's last-rotated annotation is frozen at adoption (tnoff/terraform#377). Expiry findings still apply.
