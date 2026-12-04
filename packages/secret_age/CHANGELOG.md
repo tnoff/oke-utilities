@@ -5,6 +5,12 @@ All notable changes to `secret-age-tracker` (`packages/secret_age`) are document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.4] - 2026-12-04
+
+### Changed
+
+- The Kubernetes Secret reader now skips Secrets that External Secrets Operator reconciles (label reconcile.external-secrets.io/managed=true), because the Vault reader already ages them from the secret's current version and an adopted Secret's last-rotated annotation is frozen at adoption (tnoff/terraform#377). Expiry findings still apply.
+
 ## [0.2.3] - 2026-12-04
 
 ### Changed
