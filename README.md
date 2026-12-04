@@ -188,7 +188,12 @@ still report):
   place. The annotation value `unknown` is the terraform-seeded sentinel: it
   is reported as its own UNKNOWN bucket, never as age 0. A separate
   `secret-age-tracker.tnoff/expires-at` annotation yields a days-to-expiry
-  finding for credentials with a hard provider-enforced expiry. Needs cluster-wide
+  finding for credentials with a hard provider-enforced expiry. Secrets labelled
+  `reconcile.external-secrets.io/managed=true` (reconciled by External Secrets
+  Operator, including adopted ones) are skipped for rotation age: their value
+  comes from the runtime vault, whose Vault reader already reports the real age,
+  and an adopted Secret's annotation is frozen at adoption. Their expiry finding
+  still applies. Needs cluster-wide
   `list` on `secrets` (metadata only; `.data` is never read).
 - **Layer-1 ledger**: a ConfigMap of `{tfvar_name: date}` for admin tfvars that
   never reach the cluster, written from terraform-admin.
