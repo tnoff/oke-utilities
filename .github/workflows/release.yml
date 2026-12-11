@@ -143,7 +143,7 @@ jobs:
     name: Assemble changelog
     permissions:
       contents: write
-    uses: tnoff/github-workflows/.github/workflows/assemble-changelog.yml@cb054dafeac1e0b95650dcc8a4b323dcdd03ce85  # assemble-changelog-v1.1.2
+    uses: tnoff/github-workflows/.github/workflows/assemble-changelog.yml@7e08d473b47ec1055b5cbfd39d841acd8112ec1c  # assemble-changelog-v1.1.3
     with:
       version_files_command: .github/scripts/package-version-files.sh all
     # The changelog App, not tnoff-ci: the only identity that may push the fold commit
@@ -231,7 +231,7 @@ jobs:
   trigger-bump:
     name: Trigger docker-apps bump
     needs: push-image
-    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@c804443f159eee3ebaece0dc57174cfc3387f4b3  # trigger-bump-dispatch-v1.0.1
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@7e08d473b47ec1055b5cbfd39d841acd8112ec1c  # trigger-bump-dispatch-v1.0.2
     # Rewrites the pin in docker-apps apps/security-scanner/cronjob.yaml.
     with:
       bump_source: oke-scan
@@ -273,7 +273,7 @@ jobs:
   trigger-bump-secret-age:
     name: Trigger docker-apps bump (secret-age)
     needs: push-image-secret-age
-    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@c804443f159eee3ebaece0dc57174cfc3387f4b3  # trigger-bump-dispatch-v1.0.1
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@7e08d473b47ec1055b5cbfd39d841acd8112ec1c  # trigger-bump-dispatch-v1.0.2
     # Rewrites the pin in docker-apps apps/security-scanner/secret-age-tracker-cronjob.yaml.
     with:
       bump_source: secret-age-tracker
@@ -310,7 +310,7 @@ jobs:
   trigger-bump-ocir-cleanup:
     name: Trigger docker-apps bump (ocir-cleanup)
     needs: push-image-ocir-cleanup
-    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@c804443f159eee3ebaece0dc57174cfc3387f4b3  # trigger-bump-dispatch-v1.0.1
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@7e08d473b47ec1055b5cbfd39d841acd8112ec1c  # trigger-bump-dispatch-v1.0.2
     # Rewrites the pin in docker-apps images/kustomization.yaml for the
     # ocir_cleanup image, consumed by
     # apps/security-scanner/ocir-cleanup-cronjob.yaml (renamed from
@@ -351,7 +351,7 @@ jobs:
   trigger-bump-jwks-publisher:
     name: Trigger docker-apps bump (jwks-publisher)
     needs: push-image-jwks-publisher
-    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@c804443f159eee3ebaece0dc57174cfc3387f4b3  # trigger-bump-dispatch-v1.0.1
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@7e08d473b47ec1055b5cbfd39d841acd8112ec1c  # trigger-bump-dispatch-v1.0.2
     # Rewrites the jwks_publisher pin in docker-apps images/kustomization.yaml (apps/jwks-publisher).
     with:
       bump_source: jwks-publisher
@@ -389,7 +389,7 @@ jobs:
   trigger-bump-rpst-sidecar:
     name: Trigger docker-apps bump (rpst-sidecar)
     needs: push-image-rpst-sidecar
-    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@c804443f159eee3ebaece0dc57174cfc3387f4b3  # trigger-bump-dispatch-v1.0.1
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@7e08d473b47ec1055b5cbfd39d841acd8112ec1c  # trigger-bump-dispatch-v1.0.2
     # Rewrites the rpst_sidecar pin in docker-apps images/kustomization.yaml, shared by every pod with an rpst sidecar.
     with:
       bump_source: rpst-sidecar
@@ -427,7 +427,7 @@ jobs:
   trigger-bump-audit-watch:
     name: Trigger docker-apps bump (audit-watch)
     needs: push-image-audit-watch
-    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@c804443f159eee3ebaece0dc57174cfc3387f4b3  # trigger-bump-dispatch-v1.0.1
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@7e08d473b47ec1055b5cbfd39d841acd8112ec1c  # trigger-bump-dispatch-v1.0.2
     # Rewrites the audit_watch pin in docker-apps images/kustomization.yaml (monitoring/audit-watch). docker-apps'
     # bump-image-pin.yml must map the `audit-watch` source first, or the dispatch fails there.
     with:
