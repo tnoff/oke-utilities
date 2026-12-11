@@ -4,8 +4,8 @@ import logging
 from unittest.mock import patch
 
 import pytest
-from opentelemetry.sdk._logs.export import InMemoryLogExporter
-from opentelemetry.sdk._logs import LoggingHandler
+from opentelemetry.sdk.logs.export import InMemoryLogRecordExporter
+from opentelemetry.instrumentation.logging.handler import LoggingHandler
 
 from oke_scanner_core.k8s_client import KubernetesClient
 from oke_scanner_core.telemetry import setup_telemetry
@@ -23,7 +23,7 @@ def exporter():
     root = logging.getLogger()
     handlers_before = list(root.handlers)
     level_before = root.level
-    exporter = InMemoryLogExporter()
+    exporter = InMemoryLogRecordExporter()
     with patch('oke_scanner_core.telemetry.OTLPLogExporter', return_value=exporter):
         _, logger_provider = setup_telemetry(_Cfg())
     root.setLevel(logging.DEBUG)

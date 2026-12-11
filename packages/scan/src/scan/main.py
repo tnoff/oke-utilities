@@ -5,7 +5,7 @@ import logging
 from logging import getLogger
 from typing import Tuple, Optional
 
-from opentelemetry.sdk._logs import LoggerProvider
+from opentelemetry.sdk.logs import LoggerProvider
 from opentelemetry.sdk.metrics import MeterProvider
 from oke_scanner_core.image import Image
 from oke_scanner_core.k8s_client import KubernetesClient
