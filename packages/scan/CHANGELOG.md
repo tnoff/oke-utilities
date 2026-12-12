@@ -5,6 +5,12 @@ All notable changes to `oke-scan` (`packages/scan`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.6] - 2026-12-12
+
+### Changed
+
+- Pinned oke-scanner-core to core-v0.3.2 (OpenTelemetry SDK 1.46.1, public logs modules), fixing ModuleNotFoundError: opentelemetry.sdk.logs at startup
+
 ## [0.1.5] - 2026-12-11
 
 ### Changed
