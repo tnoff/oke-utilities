@@ -172,6 +172,7 @@ class TestMain:
         mock_k8s_instance = Mock()
         from oke_scanner_core.image import Image
         mock_k8s_instance.get_all_images.return_value = {Image("test.ocir.io/ns/app:v1")}
+        mock_k8s_instance.finished_only_images = set()
         mock_k8s_client.return_value = mock_k8s_instance
 
         main()
@@ -347,6 +348,43 @@ class TestRunScanExtraImages:
         assert results.failed_scans == 0
         assert results.failed_images == []
         assert results.skipped_images == [gone]
+
+    def test_finished_only_tag_superseded_by_live_tag_is_not_scanned(self, base_config, scanner_and_k8s):
+        scanner, k8s = scanner_and_k8s
+        old = Image("iad.ocir.io/tnoff/app:old")
+        new = Image("iad.ocir.io/tnoff/app:new")
+        k8s.get_all_images.return_value = {old, new}
+        k8s.finished_only_images = {old}
+        scanner.scan_image.return_value = ScanResult(new)
+
+        results = run_scan(base_config, None, None)
+
+        scanned = [call.args[0] for call in scanner.scan_image.call_args_list]
+        assert scanned == [new]
+        assert results.skipped_images == [old]
+        assert results.failed_scans == 0
+
+    def test_finished_only_tag_with_no_live_tag_is_still_scanned(self, base_config, scanner_and_k8s):
+        scanner, k8s = scanner_and_k8s
+        only = Image("iad.ocir.io/tnoff/job:v1")
+        k8s.get_all_images.return_value = {only}
+        k8s.finished_only_images = {only}
+
+        results = run_scan(base_config, None, None)
+
+        assert [call.args[0] for call in scanner.scan_image.call_args_list] == [only]
+        assert results.skipped_images == []
+
+    def test_same_repo_name_on_another_registry_does_not_supersede(self, base_config, scanner_and_k8s):
+        scanner, k8s = scanner_and_k8s
+        old = Image("iad.ocir.io/tnoff/app:old")
+        other = Image("quay.io/tnoff/app:new")
+        k8s.get_all_images.return_value = {old, other}
+        k8s.finished_only_images = {old}
+
+        run_scan(base_config, None, None)
+
+        assert {call.args[0] for call in scanner.scan_image.call_args_list} == {old, other}
 
     def test_missing_image_used_by_live_pod_is_a_failure(self, base_config, scanner_and_k8s):
         scanner, k8s = scanner_and_k8s

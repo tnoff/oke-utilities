@@ -66,6 +66,18 @@ def parse_extra_images(references: list[str]) -> Tuple[set[Image], int]:
             invalid += 1
     return images, invalid
 
+def split_superseded_images(images: set[Image], finished_only: set[Image]) -> Tuple[set[Image], list[Image]]:
+    '''Split off tags that only finished pods name while a live pod runs another tag of the same repo.
+
+    Old CronJob history keeps naming the previous tag after a rollout. That tag is
+    stale, not a distinct workload, so scanning it only inflates the findings. A
+    finished-only tag of a repo with no live tag is kept: it is the only evidence
+    of what that repo runs.
+    '''
+    live_repos = {(i.registry, i.repo_name) for i in images if i not in finished_only}
+    superseded = sorted(i for i in images if i in finished_only and (i.registry, i.repo_name) in live_repos)
+    return images - set(superseded), superseded
+
 def run_scan(
     config: Config,
     scanner_metrics: Optional[Metrics],
@@ -87,8 +99,12 @@ def run_scan(
         logger.info(f"Adding {len(extra_images)} extra images to scan")
     # Set union dedupes an extra that is also deployed (Image equality is by full_name)
     images = images | extra_images
-    logger.info(f"Beginning vulnerability scans ({len(images)} images)")
+    images, superseded = split_superseded_images(images, k8s_client.finished_only_images)
     scan_results = CompleteScanResult()
+    for image in superseded:
+        logger.info(f"Skipping {image.full_name}: only finished pods use it and a live pod runs another tag of the repo")
+        scan_results.skipped_images.append(image)
+    logger.info(f"Beginning vulnerability scans ({len(images)} images)")
     # Unparseable extras have no Image to report, but still show up in the failed count
     for _ in range(invalid_extras):
         scan_results.add_result(None)
