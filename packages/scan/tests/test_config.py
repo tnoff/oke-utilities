@@ -13,6 +13,7 @@ class TestConfig:
         monkeypatch.setenv("OTLP_METRICS_ENABLED", "true")
         monkeypatch.setenv("OTLP_LOGS_ENABLED", "true")
         monkeypatch.setenv("TRIVY_SEVERITY", "CRITICAL,HIGH,MEDIUM")
+        monkeypatch.setenv("SCAN_IGNORE_UNFIXED", "false")
         monkeypatch.setenv("TRIVY_TIMEOUT", "600")
         monkeypatch.setenv("TRIVY_PLATFORM", "linux/arm64")
         monkeypatch.setenv("TRIVY_RETRIES", "4")
@@ -29,6 +30,7 @@ class TestConfig:
         assert config.otlp_metrics_enabled is True
         assert config.otlp_logs_enabled is True
         assert config.trivy_severity == "CRITICAL,HIGH,MEDIUM"
+        assert config.trivy_ignore_unfixed is False
         assert config.trivy_timeout == 600
         assert config.trivy_platform == "linux/arm64"
         assert config.trivy_retries == 4
@@ -48,6 +50,7 @@ class TestConfig:
         assert config.otlp_metrics_enabled is False
         assert config.otlp_logs_enabled is False
         assert config.trivy_severity == "CRITICAL,HIGH"
+        assert config.trivy_ignore_unfixed is True
         assert config.trivy_timeout == 300
         assert config.trivy_platform == ""
         assert config.trivy_retries == 2

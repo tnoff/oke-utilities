@@ -5,6 +5,12 @@ All notable changes to `oke-scan` (`packages/scan`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-12
+
+### Changed
+
+- Scans now pass `--ignore-unfixed` to Trivy by default, so findings with no upstream fix no longer bury actionable ones. Set `SCAN_IGNORE_UNFIXED=false` to report them again (#251)
+
 ## [0.1.6] - 2026-12-12
 
 ### Changed

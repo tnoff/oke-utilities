@@ -134,6 +134,7 @@ Kubernetes Secrets.
 | `OTLP_METRICS_ENABLED` | No | `false` | Enable OTLP metrics export |
 | `OTLP_LOGS_ENABLED` | No | `false` | Enable OTLP logs export |
 | `TRIVY_SEVERITY` | No | `CRITICAL,HIGH` | Vulnerability severities to report |
+| `SCAN_IGNORE_UNFIXED` | No | `true` | Pass `--ignore-unfixed` to Trivy so findings with no upstream fix are left out of the report and metrics. Set `false` to report them too |
 | `TRIVY_TIMEOUT` | No | `300` | Scan timeout in seconds |
 | `TRIVY_PLATFORM` | No | (auto) | Target platform for Trivy scans (e.g. `linux/amd64`) |
 | `TRIVY_RETRIES` | No | `2` | Extra attempts when Trivy fails on a transient registry/network read (e.g. `unexpected EOF`); `0` disables |

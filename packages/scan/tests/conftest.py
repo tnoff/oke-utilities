@@ -14,6 +14,7 @@ def base_config():
         otlp_metrics_enabled=True,
         otlp_logs_enabled=True,
         trivy_severity="CRITICAL,HIGH",
+        trivy_ignore_unfixed=True,
         trivy_timeout=300,
         trivy_platform="",
         trivy_retries=2,
