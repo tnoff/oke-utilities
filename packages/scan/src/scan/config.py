@@ -16,6 +16,8 @@ class Config:
 
     # Trivy configuration
     trivy_severity: str
+    # Pass --ignore-unfixed so findings with no upstream fix are not reported
+    trivy_ignore_unfixed: bool
     trivy_timeout: int
     trivy_platform: str
     # Extra attempts after the first when Trivy fails on a transient registry/network read
@@ -43,6 +45,7 @@ class Config:
 
             # Trivy configuration
             trivy_severity=os.getenv("TRIVY_SEVERITY", "CRITICAL,HIGH"),
+            trivy_ignore_unfixed=os.getenv("SCAN_IGNORE_UNFIXED", "true").lower() == "true",
             trivy_timeout=int(os.getenv("TRIVY_TIMEOUT", "300")),
             trivy_platform=os.getenv("TRIVY_PLATFORM", ""),
             trivy_retries=int(os.getenv("TRIVY_RETRIES", "2")),

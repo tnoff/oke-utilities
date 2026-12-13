@@ -171,6 +171,8 @@ class TrivyScanner:
             "--timeout", f"{self.cfg.trivy_timeout}s",
             "--skip-db-update",
         ]
+        if self.cfg.trivy_ignore_unfixed:
+            cmd.append("--ignore-unfixed")
         if self.cfg.trivy_platform:
             cmd.extend(["--platform", self.cfg.trivy_platform])
         cmd.append(image.full_name)

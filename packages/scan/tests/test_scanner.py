@@ -219,6 +219,30 @@ class TestTrivyScanner:
         assert "CRITICAL,HIGH" in call_args
 
     @patch('scan.scanner.subprocess.run')
+    def test_scan_image_command_ignores_unfixed_by_default(self, mock_run, scanner, sample_trivy_results):
+        """Test that scan command passes --ignore-unfixed when enabled."""
+        mock_result = Mock()
+        mock_result.stdout = json.dumps(sample_trivy_results)
+        mock_run.return_value = mock_result
+
+        scanner.scan_image(Image("test.ocir.io/namespace/app:v1.0.0"))
+
+        assert "--ignore-unfixed" in mock_run.call_args[0][0]
+
+    @patch('scan.scanner.subprocess.run')
+    def test_scan_image_command_includes_unfixed_when_disabled(self, mock_run, config, sample_trivy_results):
+        """Test that scan command omits --ignore-unfixed when disabled."""
+        config.trivy_ignore_unfixed = False
+        scanner = TrivyScanner(config)
+        mock_result = Mock()
+        mock_result.stdout = json.dumps(sample_trivy_results)
+        mock_run.return_value = mock_result
+
+        scanner.scan_image(Image("test.ocir.io/namespace/app:v1.0.0"))
+
+        assert "--ignore-unfixed" not in mock_run.call_args[0][0]
+
+    @patch('scan.scanner.subprocess.run')
     def test_scan_image_command_includes_timeout(self, mock_run, scanner, sample_trivy_results):
         """Test that scan command includes timeout."""
         mock_result = Mock()
