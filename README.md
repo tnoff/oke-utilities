@@ -194,7 +194,10 @@ still report):
   Operator, including adopted ones) are skipped for rotation age: their value
   comes from the runtime vault, whose Vault reader already reports the real age,
   and an adopted Secret's annotation is frozen at adoption. Their expiry finding
-  still applies. Needs cluster-wide
+  still applies. Secrets cert-manager owns (labels
+  `controller.cert-manager.io/fao=true` or `app.kubernetes.io/managed-by=cert-manager`)
+  and Secrets annotated `secret-age-tracker.tnoff/skip=true` (a credential nothing
+  rotates) are skipped the same way. Needs cluster-wide
   `list` on `secrets` (metadata only; `.data` is never read).
 - **Layer-1 ledger**: a ConfigMap of `{tfvar_name: date}` for admin tfvars that
   never reach the cluster, written from terraform-admin.

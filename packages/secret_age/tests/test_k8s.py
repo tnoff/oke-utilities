@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 from secret_age.finding import Severity
 from secret_age.readers.k8s import (
     read_findings, _grade, _to_date, ANNOTATION_KEY, EXPIRES_ANNOTATION,
-    SENTINEL, _SKIP_SECRET_TYPES, ESO_MANAGED_LABEL,
+    SENTINEL, _SKIP_SECRET_TYPES, ESO_MANAGED_LABEL, SKIP_ANNOTATION,
 )
 
 
@@ -66,6 +66,42 @@ def test_read_findings_skips_eso_managed_secrets(cfg):
          patch("secret_age.readers.k8s.client.CoreV1Api", return_value=_api_with(secrets)):
         findings = read_findings(cfg)
     assert [f.identifier for f in findings] == ["kept (monitoring/)"]
+
+
+def test_read_findings_skips_cert_manager_secrets(cfg):
+    secrets = [
+        _secret("website-cert", "eastbay", type_="kubernetes.io/tls",
+                labels={"controller.cert-manager.io/fao": "true"}),
+        _secret("letsencrypt-prod", "cert-manager",
+                labels={"app.kubernetes.io/managed-by": "cert-manager"}),
+        _secret("other-managed", "ns", labels={"app.kubernetes.io/managed-by": "terraform"}),
+        _secret("fao-false", "ns", labels={"controller.cert-manager.io/fao": "false"}),
+    ]
+    with patch("secret_age.readers.k8s.load_k8s_config"), \
+         patch("secret_age.readers.k8s.client.CoreV1Api", return_value=_api_with(secrets)):
+        findings = read_findings(cfg)
+    assert [f.identifier for f in findings] == ["other-managed (ns/)", "fao-false (ns/)"]
+
+
+def test_read_findings_skips_secrets_with_skip_annotation(cfg):
+    secrets = [
+        _secret("webhook-cert", "ingress-nginx", annotations={SKIP_ANNOTATION: "true"}),
+        _secret("not-skipped", "ns", annotations={SKIP_ANNOTATION: "false"}),
+    ]
+    with patch("secret_age.readers.k8s.load_k8s_config"), \
+         patch("secret_age.readers.k8s.client.CoreV1Api", return_value=_api_with(secrets)):
+        findings = read_findings(cfg)
+    assert [f.identifier for f in findings] == ["not-skipped (ns/)"]
+
+
+def test_read_findings_skipped_secret_still_reports_expiry(cfg):
+    soon = (datetime.now(timezone.utc) + timedelta(days=5)).date().isoformat()
+    secrets = [_secret("tok", "ns", annotations={EXPIRES_ANNOTATION: soon, SKIP_ANNOTATION: "true"},
+                       labels={"controller.cert-manager.io/fao": "true"})]
+    with patch("secret_age.readers.k8s.load_k8s_config"), \
+         patch("secret_age.readers.k8s.client.CoreV1Api", return_value=_api_with(secrets)):
+        findings = read_findings(cfg)
+    assert [f.identifier for f in findings] == ["tok (ns/) [expiry]"]
 
 
 def test_read_findings_eso_managed_secret_still_reports_expiry(cfg):
