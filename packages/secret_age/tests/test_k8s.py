@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
+from dataclasses import replace
 from unittest.mock import Mock, patch
 
 from secret_age.finding import Severity
@@ -68,7 +69,14 @@ def test_read_findings_skips_eso_managed_secrets(cfg):
     assert [f.identifier for f in findings] == ["kept (monitoring/)"]
 
 
-def test_read_findings_skips_operator_managed_secrets(cfg):
+SKIP_LABELS = (
+    ("controller.cert-manager.io/fao", "true"),
+    ("app.kubernetes.io/managed-by", "cert-manager"),
+    ("app.kubernetes.io/managed-by", "flux-operator"),
+)
+
+
+def test_read_findings_skips_secrets_matching_skip_labels(cfg):
     secrets = [
         _secret("website-cert", "eastbay", type_="kubernetes.io/tls",
                 labels={"controller.cert-manager.io/fao": "true"}),
@@ -81,8 +89,16 @@ def test_read_findings_skips_operator_managed_secrets(cfg):
     ]
     with patch("secret_age.readers.k8s.load_k8s_config"), \
          patch("secret_age.readers.k8s.client.CoreV1Api", return_value=_api_with(secrets)):
-        findings = read_findings(cfg)
+        findings = read_findings(replace(cfg, skip_labels=SKIP_LABELS))
     assert [f.identifier for f in findings] == ["other-managed (ns/)", "fao-false (ns/)"]
+
+
+def test_read_findings_skips_nothing_by_label_without_config(cfg):
+    secrets = [_secret("website-cert", "eastbay", labels={"controller.cert-manager.io/fao": "true"})]
+    with patch("secret_age.readers.k8s.load_k8s_config"), \
+         patch("secret_age.readers.k8s.client.CoreV1Api", return_value=_api_with(secrets)):
+        findings = read_findings(cfg)
+    assert [f.identifier for f in findings] == ["website-cert (eastbay/)"]
 
 
 def test_read_findings_skips_secrets_with_skip_annotation(cfg):
@@ -102,7 +118,7 @@ def test_read_findings_skipped_secret_still_reports_expiry(cfg):
                        labels={"controller.cert-manager.io/fao": "true"})]
     with patch("secret_age.readers.k8s.load_k8s_config"), \
          patch("secret_age.readers.k8s.client.CoreV1Api", return_value=_api_with(secrets)):
-        findings = read_findings(cfg)
+        findings = read_findings(replace(cfg, skip_labels=SKIP_LABELS))
     assert [f.identifier for f in findings] == ["tok (ns/) [expiry]"]
 
 

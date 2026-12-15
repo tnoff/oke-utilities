@@ -4,6 +4,23 @@ import os
 from dataclasses import dataclass
 
 
+def parse_label_selectors(raw: str) -> tuple[tuple[str, str], ...]:
+    """Parse `key=value,key=value` into (key, value) pairs. Blank entries are ignored; an entry
+    without `=` or with an empty key raises ValueError so a typo fails the run loudly instead of
+    silently skipping nothing."""
+    pairs = []
+    for entry in raw.split(","):
+        entry = entry.strip()
+        if not entry:
+            continue
+        key, sep, value = entry.partition("=")
+        key, value = key.strip(), value.strip()
+        if not sep or not key:
+            raise ValueError(f"invalid label selector {entry!r}, expected key=value")
+        pairs.append((key, value))
+    return tuple(pairs)
+
+
 @dataclass
 class SecretAgeConfig:
     """Tracker config; populated by `from_env`."""
@@ -33,6 +50,11 @@ class SecretAgeConfig:
     # before its IAM policy exists does not start failing; the CronJob turns it on.
     enable_vault_reader: bool = False
 
+    # K8s Secrets carrying any of these (label, value) pairs are skipped for rotation age: they are
+    # owned and renewed by an operator (cert-manager, the Flux Operator), so creationTimestamp says
+    # nothing about rotation. Empty by default; set SECRET_AGE_SKIP_LABELS in the deployment.
+    skip_labels: tuple[tuple[str, str], ...] = ()
+
     @classmethod
     def from_env(cls) -> "SecretAgeConfig":
         return cls(
@@ -46,4 +68,5 @@ class SecretAgeConfig:
             enable_k8s_reader=os.getenv("ENABLE_K8S_READER", "true").lower() == "true",
             enable_layer1_reader=os.getenv("ENABLE_LAYER1_READER", "true").lower() == "true",
             enable_vault_reader=os.getenv("ENABLE_VAULT_READER", "false").lower() == "true",
+            skip_labels=parse_label_selectors(os.getenv("SECRET_AGE_SKIP_LABELS", "")),
         )

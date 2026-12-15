@@ -170,6 +170,7 @@ Kubernetes Secrets.
 | `DISCORD_WEBHOOK_URL` | No | (disabled) | Webhook for the report |
 | `SECRET_AGE_WARN_DAYS` | No | `90` | Age at which a credential is reported as WARN |
 | `SECRET_AGE_ROTATE_DAYS` | No | `180` | Age at which a credential is reported as ROTATE |
+| `SECRET_AGE_SKIP_LABELS` | No | (empty) | Comma-separated `key=value` labels; K8s Secrets carrying any are skipped for rotation age (operator-owned Secrets, e.g. `controller.cert-manager.io/fao=true,app.kubernetes.io/managed-by=cert-manager,app.kubernetes.io/managed-by=flux-operator`). A malformed entry fails the run |
 | `OCI_TENANCY_OCID` | For OCI reader | (empty) | Tenancy to enumerate IAM users in; the OCI reader is skipped when unset |
 | `LAYER1_CONFIGMAP_NAME` | No | `layer-1-rotation-ledger` | Ledger ConfigMap name |
 | `LAYER1_CONFIGMAP_NAMESPACE` | No | `security-scanner` | Ledger ConfigMap namespace |
@@ -194,9 +195,7 @@ still report):
   Operator, including adopted ones) are skipped for rotation age: their value
   comes from the runtime vault, whose Vault reader already reports the real age,
   and an adopted Secret's annotation is frozen at adoption. Their expiry finding
-  still applies. Secrets cert-manager owns (labels
-  `controller.cert-manager.io/fao=true`, `app.kubernetes.io/managed-by=cert-manager`) or the Flux Operator
-  (`app.kubernetes.io/managed-by=flux-operator`)
+  still applies. Secrets carrying a label listed in `SECRET_AGE_SKIP_LABELS` (operator-owned Secrets, see the table below)
   and Secrets annotated `secret-age-tracker.tnoff/skip=true` (a credential nothing
   rotates) are skipped the same way. Needs cluster-wide
   `list` on `secrets` (metadata only; `.data` is never read).
