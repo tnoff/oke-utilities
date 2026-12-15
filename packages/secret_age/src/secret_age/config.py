@@ -52,7 +52,7 @@ class SecretAgeConfig:
 
     # K8s Secrets carrying any of these (label, value) pairs are skipped for rotation age: they are
     # owned and renewed by an operator (cert-manager, the Flux Operator), so creationTimestamp says
-    # nothing about rotation. Empty by default; set SECRET_AGE_SKIP_LABELS in the deployment.
+    # nothing about rotation. Empty by default; set K8S_SKIP_LABELS in the deployment.
     skip_labels: tuple[tuple[str, str], ...] = ()
 
     @classmethod
@@ -68,5 +68,5 @@ class SecretAgeConfig:
             enable_k8s_reader=os.getenv("ENABLE_K8S_READER", "true").lower() == "true",
             enable_layer1_reader=os.getenv("ENABLE_LAYER1_READER", "true").lower() == "true",
             enable_vault_reader=os.getenv("ENABLE_VAULT_READER", "false").lower() == "true",
-            skip_labels=parse_label_selectors(os.getenv("SECRET_AGE_SKIP_LABELS", "")),
+            skip_labels=parse_label_selectors(os.getenv("K8S_SKIP_LABELS", "")),
         )

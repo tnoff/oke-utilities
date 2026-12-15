@@ -9,7 +9,7 @@ from secret_age.config import SecretAgeConfig, parse_label_selectors
 
 def test_defaults_when_env_empty(monkeypatch):
     for k in list(os.environ):
-        if k.startswith(("SECRET_AGE_", "LAYER1_", "OCI_TENANCY_", "ENABLE_", "DISCORD_")):
+        if k.startswith(("SECRET_AGE_", "K8S_", "LAYER1_", "OCI_TENANCY_", "ENABLE_", "DISCORD_")):
             monkeypatch.delenv(k, raising=False)
     cfg = SecretAgeConfig.from_env()
     assert cfg.warn_days == 90
@@ -35,7 +35,7 @@ def test_reader_toggle_off(monkeypatch):
 
 
 def test_skip_labels_from_env(monkeypatch):
-    monkeypatch.setenv("SECRET_AGE_SKIP_LABELS", "a/b=true, app.kubernetes.io/managed-by=cert-manager ,,")
+    monkeypatch.setenv("K8S_SKIP_LABELS", "a/b=true, app.kubernetes.io/managed-by=cert-manager ,,")
     cfg = SecretAgeConfig.from_env()
     assert cfg.skip_labels == (("a/b", "true"), ("app.kubernetes.io/managed-by", "cert-manager"))
 

@@ -2,7 +2,7 @@
 `secret-age-tracker.tnoff/last-rotated` annotation over creationTimestamp.
 
 Secrets reconciled by External Secrets Operator are skipped (the Vault reader ages them), as are
-Secrets matching SECRET_AGE_SKIP_LABELS (operator-owned ones, such as cert-manager's) and Secrets that opt out with the `secret-age-tracker.tnoff/skip` annotation.
+Secrets matching K8S_SKIP_LABELS (operator-owned ones, such as cert-manager's) and Secrets that opt out with the `secret-age-tracker.tnoff/skip` annotation.
 
 Sentinel value `"unknown"` (set on every terraform-managed Secret as
 the initial seed) means "no recorded rotation" — surfaced in the
@@ -135,7 +135,7 @@ def read_findings(cfg: SecretAgeConfig) -> list[Finding]:
         if labels.get(ESO_MANAGED_LABEL) == "true":
             continue  # aged by the Vault reader (see ESO_MANAGED_LABEL)
         if any(labels.get(k) == v for k, v in cfg.skip_labels):
-            continue  # operator-owned (SECRET_AGE_SKIP_LABELS)
+            continue  # operator-owned (K8S_SKIP_LABELS)
         if annotations.get(SKIP_ANNOTATION) == "true":
             continue  # explicit opt-out (see SKIP_ANNOTATION)
 
