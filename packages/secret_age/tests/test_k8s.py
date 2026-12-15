@@ -68,12 +68,14 @@ def test_read_findings_skips_eso_managed_secrets(cfg):
     assert [f.identifier for f in findings] == ["kept (monitoring/)"]
 
 
-def test_read_findings_skips_cert_manager_secrets(cfg):
+def test_read_findings_skips_operator_managed_secrets(cfg):
     secrets = [
         _secret("website-cert", "eastbay", type_="kubernetes.io/tls",
                 labels={"controller.cert-manager.io/fao": "true"}),
         _secret("letsencrypt-prod", "cert-manager",
                 labels={"app.kubernetes.io/managed-by": "cert-manager"}),
+        _secret("flux-operator-entitlement", "flux-system",
+                labels={"app.kubernetes.io/managed-by": "flux-operator"}),
         _secret("other-managed", "ns", labels={"app.kubernetes.io/managed-by": "terraform"}),
         _secret("fao-false", "ns", labels={"controller.cert-manager.io/fao": "false"}),
     ]

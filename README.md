@@ -195,7 +195,8 @@ still report):
   comes from the runtime vault, whose Vault reader already reports the real age,
   and an adopted Secret's annotation is frozen at adoption. Their expiry finding
   still applies. Secrets cert-manager owns (labels
-  `controller.cert-manager.io/fao=true` or `app.kubernetes.io/managed-by=cert-manager`)
+  `controller.cert-manager.io/fao=true`, `app.kubernetes.io/managed-by=cert-manager`) or the Flux Operator
+  (`app.kubernetes.io/managed-by=flux-operator`)
   and Secrets annotated `secret-age-tracker.tnoff/skip=true` (a credential nothing
   rotates) are skipped the same way. Needs cluster-wide
   `list` on `secrets` (metadata only; `.data` is never read).
