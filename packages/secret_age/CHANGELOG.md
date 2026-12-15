@@ -5,6 +5,12 @@ All notable changes to `secret-age-tracker` (`packages/secret_age`) are document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-15
+
+### Changed
+
+- The cert-manager label skip is no longer hard-coded: the Kubernetes Secret reader skips Secrets carrying any `key=value` label listed in the new `K8S_SKIP_LABELS` env var (comma-separated, empty by default; a malformed entry fails the run). Set it in the deployment, for example `controller.cert-manager.io/fao=true,app.kubernetes.io/managed-by=cert-manager,app.kubernetes.io/managed-by=flux-operator`. With the variable unset nothing is skipped by label, so set it before rolling this image (tnoff/terraform-admin#60).
+
 ## [0.3.0] - 2026-12-14
 
 ### Added

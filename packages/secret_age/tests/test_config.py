@@ -2,18 +2,21 @@
 
 import os
 
-from secret_age.config import SecretAgeConfig
+import pytest
+
+from secret_age.config import SecretAgeConfig, parse_label_selectors
 
 
 def test_defaults_when_env_empty(monkeypatch):
     for k in list(os.environ):
-        if k.startswith(("SECRET_AGE_", "LAYER1_", "OCI_TENANCY_", "ENABLE_", "DISCORD_")):
+        if k.startswith(("SECRET_AGE_", "K8S_", "LAYER1_", "OCI_TENANCY_", "ENABLE_", "DISCORD_")):
             monkeypatch.delenv(k, raising=False)
     cfg = SecretAgeConfig.from_env()
     assert cfg.warn_days == 90
     assert cfg.rotate_days == 180
     assert cfg.layer1_configmap_name == "layer-1-rotation-ledger"
     assert cfg.enable_oci_reader is True
+    assert cfg.skip_labels == ()
 
 
 def test_thresholds_override(monkeypatch):
@@ -29,3 +32,20 @@ def test_reader_toggle_off(monkeypatch):
     cfg = SecretAgeConfig.from_env()
     assert cfg.enable_oci_reader is False
     assert cfg.enable_k8s_reader is True
+
+
+def test_skip_labels_from_env(monkeypatch):
+    monkeypatch.setenv("K8S_SKIP_LABELS", "a/b=true, app.kubernetes.io/managed-by=cert-manager ,,")
+    cfg = SecretAgeConfig.from_env()
+    assert cfg.skip_labels == (("a/b", "true"), ("app.kubernetes.io/managed-by", "cert-manager"))
+
+
+def test_parse_label_selectors_empty_and_empty_value():
+    assert parse_label_selectors("") == ()
+    assert parse_label_selectors("k=") == (("k", ""),)
+
+
+@pytest.mark.parametrize("raw", ["novalue", "=v", "k=v,bad"])
+def test_parse_label_selectors_rejects_malformed(raw):
+    with pytest.raises(ValueError):
+        parse_label_selectors(raw)
