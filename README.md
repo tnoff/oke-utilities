@@ -175,6 +175,7 @@ Kubernetes Secrets.
 | `LAYER1_CONFIGMAP_NAME` | No | `layer-1-rotation-ledger` | Ledger ConfigMap name |
 | `LAYER1_CONFIGMAP_NAMESPACE` | No | `security-scanner` | Ledger ConfigMap namespace |
 | `ENABLE_OCI_READER` / `ENABLE_K8S_READER` / `ENABLE_LAYER1_READER` | No | `true` | Turn individual readers off |
+| `ENABLE_VAULT_READER` | No | `false` | Turn the OCI Vault reader on |
 
 ## Secret-age tracker
 
@@ -199,8 +200,13 @@ still report):
   and Secrets annotated `secret-age-tracker.tnoff/skip=true` (a credential nothing
   rotates) are skipped the same way. Needs cluster-wide
   `list` on `secrets` (metadata only; `.data` is never read).
-- **Layer-1 ledger**: a ConfigMap of `{tfvar_name: date}` for admin tfvars that
-  never reach the cluster, written from terraform-admin.
+- **OCI Vault** (`ENABLE_VAULT_READER=true`, off by default): the runtime secrets
+  and the `rotation_<name>` stamp secrets. Age is the current secret version's
+  creation time, so a rotation shows up as soon as the new version exists. Metadata
+  only (`read secret-family`); secret contents are never fetched.
+- **Layer-1 ledger** (retired; `ENABLE_LAYER1_READER=false` in the deployment): a
+  ConfigMap of `{tfvar_name: date}` for admin tfvars that never reach the cluster.
+  Those credentials are now `rotation_<name>` Vault secrets, read by the Vault reader.
 
 Findings are bucketed ROTATE / WARN / UNKNOWN / OK, oldest first, and posted to
 Discord as monospace tables plus a CSV. OCI IAM findings carry no rotation
