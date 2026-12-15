@@ -5,6 +5,12 @@ All notable changes to `secret-age-tracker` (`packages/secret_age`) are document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-14
+
+### Added
+
+- The Kubernetes Secret reader now skips Secrets that cert-manager owns (labels `controller.cert-manager.io/fao=true` and `app.kubernetes.io/managed-by=cert-manager`: leaf certificates, its CA and ACME account keys), whose creationTimestamp never reflected rotation, and Secrets annotated `secret-age-tracker.tnoff/skip=true` for credentials nothing rotates. Expiry findings still apply (tnoff/terraform-admin#60).
+
 ## [0.2.6] - 2026-12-12
 
 ### Changed
