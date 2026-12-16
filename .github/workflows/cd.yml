@@ -1,0 +1,433 @@
+name: CD
+
+# Runs on every push to the default branch. One job does the whole release in ONE run: it folds every package's
+# pending changelog fragments in one commit, pushes it with `[skip ci]` (so that push starts no second run), tags each
+# package whose version has no tag yet on that same commit, and tells fleet-mirror to push the repo to its GitLab
+# copy. Then one push-and-bump pair per image builds it, pushes it to OCIR and asks docker-apps to bump its pin.
+#
+# This replaces release.yml's two-pass design (a fold run, then a tag run triggered by the fold push), mirror.yml
+# and techdocs-publish.yml, and tox-cache.yml.
+#
+# ---------------------------------------------------------------------------
+# Per-package versions
+# ---------------------------------------------------------------------------
+# Every package under packages/ has its own VERSION and CHANGELOG.md and is tagged <pkg>-vX.Y.Z (core-v0.3.2,
+# scan-v0.2.1, ...). The root VERSION and the v* tag stream stopped at v0.10.19. The shared tag action reads one
+# version file and tags a bare vX.Y.Z, so tagging is an inline step below.
+#
+# What runs depends on what the push changed (see the `scope` step):
+#   * the release steps run when any packages/*/VERSION changed;
+#   * a package's image is pushed only when ITS VERSION changed AND something its image is built from changed too:
+#     the image and the version go hand in hand, so a merge that touches a package's source without a bump (or only
+#     its tests, changelog or docs) pushes nothing;
+#   * the TechDocs job runs only when the docs changed, and the mirror on every push.
+# A fragment without its package's bump is not filed by someone else's release: assemble-changelog refuses to file
+# it under a version that is already released and fails the run, loudly, by design.
+#
+# The pushes are made with GitHub Apps, not GITHUB_TOKEN: the branch ruleset names them as bypass actors, and a
+# push made with GITHUB_TOKEN could not reach a protected main.
+
+on:
+  push:
+    branches:
+      - main
+
+# One run at a time, none cancelled: a queued run folds on the branch tip (assemble-changelog moves there first),
+# but two runs pushing together would still race.
+concurrency:
+  group: cd
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    outputs:
+      scan_image: ${{ steps.scope.outputs.scan_image }}
+      secret_age_image: ${{ steps.scope.outputs.secret_age_image }}
+      ocir_cleanup_image: ${{ steps.scope.outputs.ocir_cleanup_image }}
+      jwks_publisher_image: ${{ steps.scope.outputs.jwks_publisher_image }}
+      rpst_sidecar_image: ${{ steps.scope.outputs.rpst_sidecar_image }}
+      audit_watch_image: ${{ steps.scope.outputs.audit_watch_image }}
+      tox: ${{ steps.scope.outputs.tox }}
+      docs: ${{ steps.scope.outputs.docs }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          # The actions below push with an App token; the checkout's own credentials would win over it.
+          persist-credentials: false
+
+      # techdocs-publish.yml and tox-cache.yml used to filter on `paths:`. A job cannot, so decide here. A push
+      # whose previous head is not in the clone (a force push) does everything: a build that did not need to happen
+      # costs minutes, a build that silently did not happen leaves docker-apps pinned to a stale image.
+      #
+      #   release     any packages/*/VERSION changed: fold, tag.
+      #   <pkg>_image that package's VERSION changed AND an image input changed (Dockerfile, pyproject.toml, src/;
+      #               the Go sidecar: Dockerfile, go.mod/go.sum, *.go): build and push its image and bump its pin.
+      #               Keep these lists in step with the `images` filter in ci.yml, less VERSION and .dockerignore:
+      #               the VERSION is the trigger here.
+      #   tox         pyproject.toml, */pyproject.toml or tox.ini changed: re-warm the .tox cache (its key hashes
+      #               them; packages/*/pyproject.toml is two levels down and is not part of the key).
+      #   docs        docs/, mkdocs.yml, catalog-info.yaml or the root README docs/ symlinks to changed: publish.
+      - name: Scope of the push
+        id: scope
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          known=false
+          files=""
+          if git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            known=true
+            files="$(git diff --name-only "${BEFORE}" "${AFTER}")"
+          fi
+
+          # Sets the output to true when the previous head is unknown or the pattern matches a changed file.
+          scope() {
+            local name="$1" pattern="$2" value=true
+            if [ "${known}" = true ]; then
+              value=false
+              if printf '%s\n' "${files}" | grep -qE "${pattern}"; then
+                value=true
+              fi
+            fi
+            echo "${name}: ${value}"
+            echo "${name}=${value}" >> "$GITHUB_OUTPUT"
+          }
+
+          # A package's image: its VERSION changed and an image input changed.
+          image() {
+            local pkg="$1" pattern="$2" value=true
+            if [ "${known}" = true ]; then
+              value=false
+              if printf '%s\n' "${files}" | grep -qxF "packages/${pkg}/VERSION" \
+                  && printf '%s\n' "${files}" | grep -qE "${pattern}"; then
+                value=true
+              fi
+            fi
+            echo "${pkg}_image: ${value}"
+            echo "${pkg}_image=${value}" >> "$GITHUB_OUTPUT"
+          }
+
+          scope release '^packages/[^/]+/VERSION$'
+          image scan '^packages/scan/(Dockerfile$|pyproject\.toml$|src/)'
+          image secret_age '^packages/secret_age/(Dockerfile$|pyproject\.toml$|src/)'
+          image ocir_cleanup '^packages/ocir_cleanup/(Dockerfile$|pyproject\.toml$|src/)'
+          image jwks_publisher '^packages/jwks_publisher/(Dockerfile$|pyproject\.toml$|src/)'
+          image rpst_sidecar '^packages/rpst_sidecar/(Dockerfile$|go\.(mod|sum)$|[^/]*\.go$)'
+          image audit_watch '^packages/audit_watch/(Dockerfile$|pyproject\.toml$|src/)'
+          scope tox '^(pyproject\.toml|tox\.ini|[^/]+/pyproject\.toml)$'
+          scope docs '^(docs/|mkdocs\.yml$|catalog-info\.yaml$|(README)\.md$)'
+
+      # The changelog App, not tnoff-ci: the only identity that may push the fold commit to a protected main
+      # (tnoff/terraform#341). Tagging and the mirror use tnoff-ci. Folds every package's own changelog.d/ into its
+      # own CHANGELOG.md, all in one commit.
+      - name: Assemble changelog
+        id: assemble
+        if: steps.scope.outputs.release == 'true'
+        uses: tnoff/github-workflows/actions/assemble-changelog@be837b32597f9024bac434524b8e1c2dd7264fb8  # action-assemble-changelog-v1.0.0
+        with:
+          app_client_id: ${{ secrets.CHANGELOG_APP_CLIENT_ID }}
+          app_private_key: ${{ secrets.CHANGELOG_APP_PRIVATE_KEY }}
+          version_files_command: .github/scripts/package-version-files.sh all
+
+      # Inline because the shared tag action reads one version file and tags a bare vX.Y.Z. Tags the checked-out
+      # commit, which is the fold commit when there was one, once per package whose <pkg>-v<VERSION> does not exist
+      # yet. Idempotent: a re-run, or a merge that bumped nothing, tags nothing. Pushes as the tnoff-ci App, the
+      # identity the tag ruleset's bypass names. No GitHub release is created, as before.
+      - name: Mint tnoff-ci token
+        id: app-token
+        if: steps.scope.outputs.release == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ secrets.CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+
+      - name: Tag packages
+        if: steps.scope.outputs.release == 'true'
+        env:
+          TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          git remote set-url origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          while IFS= read -r vfile; do
+            pkg="$(basename "$(dirname "${vfile}")")"
+            tag="${pkg}-v$(tr -d '[:space:]' < "${vfile}")"
+            if git ls-remote --tags origin "refs/tags/${tag}" | grep -q .; then
+              echo "Tag ${tag} already exists -- skipping"
+              continue
+            fi
+            git tag "${tag}"
+            git push origin "refs/tags/${tag}"
+            echo "Tag ${tag} created"
+          done < <(.github/scripts/package-version-files.sh all)
+
+      # Last, and even when an earlier step failed: the merge is on main either way and the mirror should see it
+      # (and the tags). It never fails the run (fail_on_error defaults false); the hourly sweep backstops a dropped
+      # dispatch.
+      - name: Mirror to GitLab
+        if: ${{ !cancelled() }}
+        uses: tnoff/github-workflows/actions/mirror-dispatch@be837b32597f9024bac434524b8e1c2dd7264fb8  # action-mirror-dispatch-v1.0.0
+        with:
+          app_client_id: ${{ secrets.CI_APP_CLIENT_ID }}
+          app_private_key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+          source_sha: ${{ steps.assemble.outputs.sha || github.sha }}
+
+  # One push-and-bump pair per image, explicit rather than a matrix: matrix job outputs are not addressable per leg,
+  # and the bump needs the exact tag its own paired push produced -- deriving it independently is how a pin ends up
+  # pointing at a tag that was never written. Each runs on the merge commit, once (the fold commit starts no run of
+  # its own, so the old "not on the fold commit" guard is gone), when that package's VERSION and image input changed.
+  # `!cancelled()` keeps an image push independent of a failed release step, as before.
+  #
+  # Each push logs in to OCIR with a short-lived token from the job's GitHub OIDC identity, not a stored credential
+  # (tnoff/terraform#180). OCI maps this repo's push to main to a user that may push only this repo's OCIR
+  # repositories (terraform-admin ocir-pushers.tf, which names every repo_name below); that trust is keyed on the
+  # push, not this file's name. registry / namespace / repo_name are INPUTS, not secrets: GitHub refuses to set a job
+  # output containing secret material, so as secrets the `image` output came back empty and the bump sent a blank
+  # IMAGE_NAME. Images build for the shared default platform, linux/arm64 (OKE Ampere A1).
+
+  # Pin: docker-apps apps/security-scanner/cronjob.yaml.
+  push-image-oke-scan:
+    name: Push oke-scan image
+    needs: release
+    if: ${{ !cancelled() && needs.release.outputs.scan_image == 'true' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: tnoff/github-workflows/.github/workflows/docker-push-oidc.yml@5a6f80dffddfa833301b438ec9b2052d7f2c24f2  # docker-push-oidc-v1.0.0
+    with:
+      oidc_exchange_domain_url: ${{ vars.OIDC_EXCHANGE_DOMAIN_URL }}
+      oidc_exchange_client_id: ${{ vars.OIDC_EXCHANGE_CLIENT_ID }}
+      registry: ${{ vars.OCI_REGISTRY }}
+      namespace: ${{ vars.OCI_NAMESPACE }}
+      repo_name: oke-scan
+      dockerfile: packages/scan/Dockerfile
+    secrets:
+      oidc_exchange_client_secret: ${{ secrets.OIDC_EXCHANGE_CLIENT_SECRET }}
+      oci_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+
+  trigger-bump-oke-scan:
+    name: Trigger docker-apps bump (oke-scan)
+    needs: push-image-oke-scan
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@7e08d473b47ec1055b5cbfd39d841acd8112ec1c  # trigger-bump-dispatch-v1.0.2
+    with:
+      bump_source: oke-scan
+      image: ${{ needs.push-image-oke-scan.outputs.image }}
+      image_tag: ${{ needs.push-image-oke-scan.outputs.secondary_tag }}
+    secrets:
+      app_client_id: ${{ secrets.CI_APP_CLIENT_ID }}
+      app_private_key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+
+  # Pin: docker-apps apps/security-scanner/secret-age-tracker-cronjob.yaml.
+  push-image-secret-age-tracker:
+    name: Push secret-age-tracker image
+    needs: release
+    if: ${{ !cancelled() && needs.release.outputs.secret_age_image == 'true' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: tnoff/github-workflows/.github/workflows/docker-push-oidc.yml@5a6f80dffddfa833301b438ec9b2052d7f2c24f2  # docker-push-oidc-v1.0.0
+    with:
+      oidc_exchange_domain_url: ${{ vars.OIDC_EXCHANGE_DOMAIN_URL }}
+      oidc_exchange_client_id: ${{ vars.OIDC_EXCHANGE_CLIENT_ID }}
+      registry: ${{ vars.OCI_REGISTRY }}
+      namespace: ${{ vars.OCI_NAMESPACE }}
+      repo_name: secret_age_tracker
+      dockerfile: packages/secret_age/Dockerfile
+    secrets:
+      oidc_exchange_client_secret: ${{ secrets.OIDC_EXCHANGE_CLIENT_SECRET }}
+      oci_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+
+  trigger-bump-secret-age-tracker:
+    name: Trigger docker-apps bump (secret-age-tracker)
+    needs: push-image-secret-age-tracker
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@7e08d473b47ec1055b5cbfd39d841acd8112ec1c  # trigger-bump-dispatch-v1.0.2
+    with:
+      bump_source: secret-age-tracker
+      image: ${{ needs.push-image-secret-age-tracker.outputs.image }}
+      image_tag: ${{ needs.push-image-secret-age-tracker.outputs.secondary_tag }}
+    secrets:
+      app_client_id: ${{ secrets.CI_APP_CLIENT_ID }}
+      app_private_key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+
+  # Pin: docker-apps images/kustomization.yaml (the ocir_cleanup image), consumed by apps/security-scanner/ocir-cleanup-cronjob.yaml.
+  push-image-ocir-cleanup:
+    name: Push ocir-cleanup image
+    needs: release
+    if: ${{ !cancelled() && needs.release.outputs.ocir_cleanup_image == 'true' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: tnoff/github-workflows/.github/workflows/docker-push-oidc.yml@5a6f80dffddfa833301b438ec9b2052d7f2c24f2  # docker-push-oidc-v1.0.0
+    with:
+      oidc_exchange_domain_url: ${{ vars.OIDC_EXCHANGE_DOMAIN_URL }}
+      oidc_exchange_client_id: ${{ vars.OIDC_EXCHANGE_CLIENT_ID }}
+      registry: ${{ vars.OCI_REGISTRY }}
+      namespace: ${{ vars.OCI_NAMESPACE }}
+      repo_name: ocir_cleanup
+      dockerfile: packages/ocir_cleanup/Dockerfile
+    secrets:
+      oidc_exchange_client_secret: ${{ secrets.OIDC_EXCHANGE_CLIENT_SECRET }}
+      oci_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+
+  trigger-bump-ocir-cleanup:
+    name: Trigger docker-apps bump (ocir-cleanup)
+    needs: push-image-ocir-cleanup
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@7e08d473b47ec1055b5cbfd39d841acd8112ec1c  # trigger-bump-dispatch-v1.0.2
+    with:
+      bump_source: ocir-cleanup
+      image: ${{ needs.push-image-ocir-cleanup.outputs.image }}
+      image_tag: ${{ needs.push-image-ocir-cleanup.outputs.secondary_tag }}
+    secrets:
+      app_client_id: ${{ secrets.CI_APP_CLIENT_ID }}
+      app_private_key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+
+  # Pin: docker-apps images/kustomization.yaml (jwks_publisher, apps/jwks-publisher).
+  push-image-jwks-publisher:
+    name: Push jwks-publisher image
+    needs: release
+    if: ${{ !cancelled() && needs.release.outputs.jwks_publisher_image == 'true' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: tnoff/github-workflows/.github/workflows/docker-push-oidc.yml@5a6f80dffddfa833301b438ec9b2052d7f2c24f2  # docker-push-oidc-v1.0.0
+    with:
+      oidc_exchange_domain_url: ${{ vars.OIDC_EXCHANGE_DOMAIN_URL }}
+      oidc_exchange_client_id: ${{ vars.OIDC_EXCHANGE_CLIENT_ID }}
+      registry: ${{ vars.OCI_REGISTRY }}
+      namespace: ${{ vars.OCI_NAMESPACE }}
+      repo_name: jwks_publisher
+      dockerfile: packages/jwks_publisher/Dockerfile
+    secrets:
+      oidc_exchange_client_secret: ${{ secrets.OIDC_EXCHANGE_CLIENT_SECRET }}
+      oci_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+
+  trigger-bump-jwks-publisher:
+    name: Trigger docker-apps bump (jwks-publisher)
+    needs: push-image-jwks-publisher
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@7e08d473b47ec1055b5cbfd39d841acd8112ec1c  # trigger-bump-dispatch-v1.0.2
+    with:
+      bump_source: jwks-publisher
+      image: ${{ needs.push-image-jwks-publisher.outputs.image }}
+      image_tag: ${{ needs.push-image-jwks-publisher.outputs.secondary_tag }}
+    secrets:
+      app_client_id: ${{ secrets.CI_APP_CLIENT_ID }}
+      app_private_key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+
+  # Pin: docker-apps images/kustomization.yaml (rpst_sidecar), shared by every pod with an rpst sidecar.
+  push-image-rpst-sidecar:
+    name: Push rpst-sidecar image
+    needs: release
+    if: ${{ !cancelled() && needs.release.outputs.rpst_sidecar_image == 'true' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: tnoff/github-workflows/.github/workflows/docker-push-oidc.yml@5a6f80dffddfa833301b438ec9b2052d7f2c24f2  # docker-push-oidc-v1.0.0
+    with:
+      oidc_exchange_domain_url: ${{ vars.OIDC_EXCHANGE_DOMAIN_URL }}
+      oidc_exchange_client_id: ${{ vars.OIDC_EXCHANGE_CLIENT_ID }}
+      registry: ${{ vars.OCI_REGISTRY }}
+      namespace: ${{ vars.OCI_NAMESPACE }}
+      repo_name: rpst_sidecar
+      dockerfile: packages/rpst_sidecar/Dockerfile
+    secrets:
+      oidc_exchange_client_secret: ${{ secrets.OIDC_EXCHANGE_CLIENT_SECRET }}
+      oci_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+
+  trigger-bump-rpst-sidecar:
+    name: Trigger docker-apps bump (rpst-sidecar)
+    needs: push-image-rpst-sidecar
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@7e08d473b47ec1055b5cbfd39d841acd8112ec1c  # trigger-bump-dispatch-v1.0.2
+    with:
+      bump_source: rpst-sidecar
+      image: ${{ needs.push-image-rpst-sidecar.outputs.image }}
+      image_tag: ${{ needs.push-image-rpst-sidecar.outputs.secondary_tag }}
+    secrets:
+      app_client_id: ${{ secrets.CI_APP_CLIENT_ID }}
+      app_private_key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+
+  # Pin: docker-apps images/kustomization.yaml (audit_watch, monitoring/audit-watch).
+  push-image-audit-watch:
+    name: Push audit-watch image
+    needs: release
+    if: ${{ !cancelled() && needs.release.outputs.audit_watch_image == 'true' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: tnoff/github-workflows/.github/workflows/docker-push-oidc.yml@5a6f80dffddfa833301b438ec9b2052d7f2c24f2  # docker-push-oidc-v1.0.0
+    with:
+      oidc_exchange_domain_url: ${{ vars.OIDC_EXCHANGE_DOMAIN_URL }}
+      oidc_exchange_client_id: ${{ vars.OIDC_EXCHANGE_CLIENT_ID }}
+      registry: ${{ vars.OCI_REGISTRY }}
+      namespace: ${{ vars.OCI_NAMESPACE }}
+      repo_name: audit_watch
+      dockerfile: packages/audit_watch/Dockerfile
+    secrets:
+      oidc_exchange_client_secret: ${{ secrets.OIDC_EXCHANGE_CLIENT_SECRET }}
+      oci_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+
+  trigger-bump-audit-watch:
+    name: Trigger docker-apps bump (audit-watch)
+    needs: push-image-audit-watch
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@7e08d473b47ec1055b5cbfd39d841acd8112ec1c  # trigger-bump-dispatch-v1.0.2
+    with:
+      bump_source: audit-watch
+      image: ${{ needs.push-image-audit-watch.outputs.image }}
+      image_tag: ${{ needs.push-image-audit-watch.outputs.secondary_tag }}
+    secrets:
+      app_client_id: ${{ secrets.CI_APP_CLIENT_ID }}
+      app_private_key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+
+  tox-cache:
+    name: Tox cache (${{ matrix.python }})
+    needs: release
+    if: ${{ !cancelled() && needs.release.outputs.tox == 'true' }}
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.13', '3.14', '3.15']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Warm the tox cache
+        uses: tnoff/github-workflows/actions/tox@be837b32597f9024bac434524b8e1c2dd7264fb8  # action-tox-v1.0.0
+        with:
+          python_version: ${{ matrix.python }}
+          warm_only: 'true'
+
+  # Builds this repo's mkdocs.yml + docs/ with @techdocs/cli and publishes to the S3-compatible TechDocs bucket.
+  # The backstage backend runs with techdocs.builder: external because it has no Docker, so something else has
+  # to build and publish -- see docker-apps + tnoff/backstage#20.
+  #
+  # Publishes with a short-lived OCI token from this job's GitHub OIDC identity, not a stored S3 key
+  # (tnoff/terraform#217). OCI maps this repo's push to main to the user that may write only its own
+  # default/component/ prefix in the TechDocs bucket (tnoff/terraform oci/techdocs-publishers.tf). That trust is
+  # keyed on the push's `sub`, not on a workflow file name, so folding techdocs-publish.yml into this file keeps it.
+  techdocs:
+    name: Publish TechDocs
+    needs: release
+    if: needs.release.outputs.docs == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: tnoff/github-workflows/.github/workflows/techdocs-publish-oidc.yml@717d50d682ec44c1e8a7b73e18f12a90735cc4d8  # techdocs-publish-oidc-v1.1.2
+    with:
+      entity_ref: default/Component/oke-scan
+      techdocs_bucket_name: backstage_techdocs
+      oidc_exchange_domain_url: ${{ vars.OIDC_EXCHANGE_DOMAIN_URL }}
+      oidc_exchange_client_id: ${{ vars.OIDC_EXCHANGE_CLIENT_ID }}
+    secrets:
+      oidc_exchange_client_secret: ${{ secrets.OIDC_EXCHANGE_CLIENT_SECRET }}
+      oci_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}

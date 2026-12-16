@@ -83,3 +83,18 @@ A `packages/core` change releases core only. scan, secret_age and ocir_cleanup p
 opens a `renovate/dev-tnoff-oke-utilities-*` PR moving their `core-vX.Y.Z` pin, which bumps and releases each of
 them. To ship a core change to those images sooner, run the Scheduled workflow by hand once the core tag exists. Details
 are in [AGENTS.md](AGENTS.md#versioning).
+
+## Workflows
+
+Three files in `.github/workflows/`, plus the fleet failure notifier. The full description is in
+[AGENTS.md](AGENTS.md#cicd); in short:
+
+- `ci.yml` runs on pull requests, and `CI result` is the one context the branch ruleset requires. Which jobs run
+  depends on the files changed: the tox matrix for the Python packages, one `Build and scan <package>` leg per image
+  that could change, the workflow contracts check when `.github/` changes. The secret scan always runs.
+- `cd.yml` runs on pushes to `main`: when a package's `VERSION` changed it folds the changelogs and tags the
+  packages; it mirrors every push, and pushes an image and bumps its docker-apps pin only for a package whose
+  `VERSION` and image inputs both changed. It also publishes these docs and re-warms the tox cache when they change.
+- `scheduled.yml` runs weekly, and by hand from the Actions tab. The weekly run does Renovate, branch cleanup and a
+  full tox run on every interpreter. A manual run does Renovate only, unless you tick branch cleanup or set `tox` to
+  `cache` (build the environments and save the cache for pull requests) or `full`.
