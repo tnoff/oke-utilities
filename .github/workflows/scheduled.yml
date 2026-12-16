@@ -1,12 +1,34 @@
 name: Scheduled
 
-# Replaces the GitLab weekly pipeline schedule, deactivated in terraform!256.
-# Same cron terraform derived for it, so the cadence is unchanged.
+# Replaces the GitLab weekly pipeline schedule, deactivated in terraform!256. Same cron terraform derived for it,
+# so the cadence is unchanged.
+#
+# The cron runs everything, tox included. A manual run runs only what its inputs ask for, and Renovate by
+# default, since that is nearly always the reason to run it by hand.
 
 on:
   schedule:
     - cron: '37 8 * * 4'
   workflow_dispatch:
+    inputs:
+      renovate:
+        description: 'Run Renovate'
+        type: boolean
+        default: true
+      branch_cleanup:
+        description: 'Prune stale automation branches'
+        type: boolean
+        default: false
+      tox:
+        description: >-
+          Tox on every interpreter: off, cache (build the environments and save the cache that pull requests
+          restore from, no tests), or full (run the whole suite, lint and coverage; also saves the cache)
+        type: choice
+        options:
+          - 'off'
+          - cache
+          - full
+        default: 'off'
 
 permissions:
   contents: read
@@ -14,6 +36,7 @@ permissions:
 jobs:
   renovate:
     name: Renovate
+    if: github.event_name == 'schedule' || inputs.renovate
     uses: tnoff/github-workflows/.github/workflows/renovate.yml@7e08d473b47ec1055b5cbfd39d841acd8112ec1c  # renovate-v1.1.11
     secrets:
       app_client_id: ${{ secrets.CI_APP_CLIENT_ID }}
@@ -21,6 +44,7 @@ jobs:
 
   branch-cleanup:
     name: Branch cleanup
+    if: github.event_name == 'schedule' || inputs.branch_cleanup
     permissions:
       contents: write
       pull-requests: read
@@ -29,11 +53,39 @@ jobs:
       age_days: 30
       dry_run: false
 
-  # The one place the .tox cache is saved (ci.yml's tox job restores only).
-  # Builds the interpreter environments and runs no tests. Run this workflow
-  # once by hand after merging, or PRs run cold until the next schedule.
-  tox-cache:
-    name: Tox cache warm-up
-    uses: tnoff/github-workflows/.github/workflows/tox.yml@0187ea90447a0943dd20b0ea0483b20c3878e76b  # tox-v1.1.1
-    with:
-      warm_only: true
+  # The one place the .tox cache is saved (ci.yml's `test` jobs restore only), and the weekly full run: the same
+  # legs as a pull request, on the default branch, so a break that arrives without a PR (an upstream release, a
+  # runner image change, a new interpreter patch) shows up here. The cron runs `full`. A failure alerts through
+  # notify-failure.yml like any other scheduled run; the coverage report is kept as an artifact for 30 days.
+  #
+  # `cache` builds the environments and runs no tests: tick it by hand after changing dependencies or tox.ini,
+  # or PRs run cold until the next schedule.
+  tox:
+    name: Tox (${{ matrix.python }})
+    if: github.event_name == 'schedule' || inputs.tox != 'off'
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.13', '3.14', '3.15']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Tox environment
+        uses: tnoff/github-workflows/actions/tox@be837b32597f9024bac434524b8e1c2dd7264fb8  # action-tox-v1.0.0
+        with:
+          python_version: ${{ matrix.python }}
+          warm_only: ${{ github.event_name != 'schedule' && inputs.tox == 'cache' }}
+
+      # Kept even when tox failed: the report is what you open to see why.
+      - name: Upload the coverage report
+        if: always() && (github.event_name == 'schedule' || inputs.tox == 'full')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: coverage-${{ matrix.python }}
+          path: |
+            coverage.xml
+            htmlcov/
+          retention-days: 30
+          if-no-files-found: ignore

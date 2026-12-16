@@ -73,7 +73,7 @@ oke-utilities/
 │       │   ├── main.py, __main__.py, config.py, registry_client.py, discord_notifier.py
 │       └── tests/
 ├── k8s/                  # Generic scanner CronJob + RBAC + Secret examples (not the deployed manifests)
-├── .github/workflows/    # GitHub Actions: ci.yml, release.yml, scheduled.yml
+├── .github/workflows/    # GitHub Actions: ci.yml, cd.yml, scheduled.yml
 ├── pyproject.toml        # No importable code of its own -- see Code Quality below.
 │                         # Just the dev-tool versions tox installs and the
 │                         # pylint config tox's combined lint invocation reads
@@ -215,8 +215,7 @@ One `Dockerfile` per package at `packages/<name>/Dockerfile`, all built from
 repo-root context (so each can `COPY packages/core`). Only `packages/scan/Dockerfile`
 has a Trivy stage; `secret_age` has no OpenTelemetry deps, `ocir_cleanup` does.
 Images are `iad.ocir.io/tnoff/oke-scan`, `.../ocir_cleanup`, `.../secret_age_tracker`
-`.../jwks_publisher`, `.../rpst_sidecar` and `.../audit_watch` (CI builds and scans all six; `release.yml` pushes the last three, with no
-docker-apps bump job until their pins exist in `images/kustomization.yaml`). This section covers `packages/scan/Dockerfile`:
+`.../jwks_publisher`, `.../rpst_sidecar` and `.../audit_watch` (CI builds and scans all six; `cd.yml` pushes each one and bumps its docker-apps pin). This section covers `packages/scan/Dockerfile`:
 
 1. `trivy-builder` — `python:3.15-slim` + `curl` + `ca-certificates`, runs the official Trivy install script and drops the pinned `trivy` binary in `/usr/local/bin/`. Version pinned via `ARG TRIVY_VERSION`.
 2. `py-builder` — `python:3.15-slim`, `pip install --prefix=/install ./packages/core ./packages/scan`.
@@ -226,13 +225,13 @@ The final image carries no `curl` / `wget` / `tar` / `git` / build toolchain. Th
 
 ## CI/CD
 
-The project uses **GitHub Actions**. `.github/workflows/` holds three callers:
+The project uses **GitHub Actions**. `.github/workflows/` holds three callers plus the fleet failure notifier:
 
-- `ci.yml` — on pull requests: trufflehog secret scan, the tox matrix (pytest + pylint + bandit across Python 3.13–3.15) with a diff-cover gate, a conditional image build + image scan for EACH image (`changes` job outputs `image`/`secret_age_image`/`ocir_cleanup_image`, gated on separate path filters -- not a matrix, so each has its own `needs`/`if`; `packages/core/*` flips none, since every image installs its pinned `core-vX.Y.Z` tarball rather than the local core), `bump-version`, and `check-workflow-contracts` (catches a `uses:` whose inputs/secrets no longer match the pinned callee). The scan build/scan job passes `dockerfile: packages/scan/Dockerfile` explicitly (the reusable `docker-build-check.yml` defaults to a root `Dockerfile`, which does not exist here).
-- `release.yml` — on `main`: fold each package's changelog, tag each package from its own `VERSION` (see Versioning), push each changed image to OCIR under its own OCIR repo name, and trigger a `docker-apps` pin bump per image (`oke-scan`, `secret-age-tracker` and `ocir-cleanup` are separate `bump_source`s, each its own explicit `push-image-*`/`trigger-bump-*` job pair -- not a matrix; matrix job outputs aren't addressable per-leg, and `trigger-bump` needs the exact tag its own paired push produced). Same `dockerfile: packages/scan/Dockerfile` override on the scan `push-image` job as `ci.yml`. Each job hardcodes its OCIR `repo_name` (`oke-scan`, `secret_age_tracker`, `ocir_cleanup`).
-- `scheduled.yml` — weekly: Renovate and branch cleanup.
+- `ci.yml` — on pull requests. One `Detect what changed` job decides what runs: the tox matrix (pytest on Python 3.13-3.15, plus pylint and bandit on 3.15, with a diff-cover gate on 3.15) when a Python package, the root `pyproject.toml`, `tox.ini` or `.github/` changed; and an `images` list for the build matrix. `Build and scan <package>` runs once per package whose Dockerfile, `pyproject.toml`, `VERSION`, `src/` (the Go sidecar: `*.go`, `go.mod`, `go.sum`) or the root `.dockerignore` changed, passing that package's `dockerfile` (the reusable `docker-build-check.yml` defaults to a root `Dockerfile`, which does not exist here). `packages/core/` flips no image: every image installs its pinned `core-vX.Y.Z` tarball. The secret scan and the workflow contracts check share one job. `bump-version` (Renovate `dev-` branches only) bumps each affected package. `CI result` is the one required context; a new package directory must be added to the `tests` and `images` filters, or its changes ship unchecked.
+- `cd.yml` — on `main`, one run per push. When any `packages/*/VERSION` changed it folds every package's changelog, tags each package from its own `VERSION` (see Versioning), and the mirror runs on every push. Each image has its own explicit `push-image-<name>` / `trigger-bump-<name>` pair (not a matrix: matrix job outputs are not addressable per leg, and the bump needs the exact tag its own paired push produced), and a pair runs only when **that package's `VERSION` changed and something its image is built from changed too** (Dockerfile, `pyproject.toml`, `src/`; the Go sidecar: `*.go`, `go.mod`, `go.sum`). The bump sources are `oke-scan`, `secret-age-tracker`, `ocir-cleanup`, `jwks-publisher`, `rpst-sidecar` and `audit-watch`, and each job hardcodes its OCIR `repo_name` (`oke-scan`, `secret_age_tracker`, `ocir_cleanup`, `jwks_publisher`, `rpst_sidecar`, `audit_watch`). The TechDocs publish and the tox cache re-warm are jobs here too, gated on what changed.
+- `scheduled.yml` — weekly: Renovate, branch cleanup and a full tox run. A manual run does Renovate only, unless you tick branch cleanup or set `tox` to `cache` or `full`.
 
-Each job calls a reusable workflow from `tnoff/github-workflows`, SHA-pinned in `uses:` and kept current by Renovate's github-actions manager.
+Each job calls a reusable workflow or a composite action from `tnoff/github-workflows`, SHA-pinned in `uses:` and kept current by Renovate's github-actions manager.
 
 ## Versioning
 
@@ -245,11 +244,11 @@ at `v0.10.19`; the root `CHANGELOG.md` keeps that history.
 
 - `.github/scripts/package-version-files.sh` lists the `VERSION` files for the shared workflows'
   `version_files_command`: `changed` (packages the PR touches) for `bump-version`, `all` for
-  `assemble-changelog` and the tag job.
+  `assemble-changelog` and the tag step.
 - `core` ships like any other dependency. scan, secret_age and ocir_cleanup depend on
   `oke-scanner-core @ https://github.com/tnoff/oke-utilities/archive/refs/tags/core-vX.Y.Z.tar.gz#subdirectory=packages/core`,
   and their Dockerfiles no longer copy `packages/core`, so a core change reaches no image and flips no
-  image filter in `ci.yml`/`release.yml`. Renovate's `custom.regex` manager tracks the `core-v*` tags
+  image filter in `ci.yml`/`cd.yml`. Renovate's `custom.regex` manager tracks the `core-v*` tags
   (`extractVersion` ignores every other tag stream) under the `dev-` prefix, and moves all three pins in one PR.
   That PR touches all three packages, so `bump-version` bumps and releases each of them. Keep the three pins on
   the same tag: tox installs them into one env.
@@ -258,11 +257,14 @@ at `v0.10.19`; the root `CHANGELOG.md` keeps that history.
 - `bump-version` (Renovate `dev-` branches only) patch-bumps each affected package and drops a fragment in
   `packages/<pkg>/changelog.d/`. A PR that touches no package (root dev tooling, workflows) bumps nothing.
 - `assemble-changelog` folds every package's fragments in one `docs: assemble changelog for N package(s)` commit.
-- The `tag` job in `release.yml` is inline because the shared `tag.yml` reads one version file and tags bare
-  `vX.Y.Z`. It defers while any fragment is pending, then creates each missing `<pkg>-v<VERSION>` tag.
+- The `Tag packages` step in `cd.yml` is inline because the shared tag action reads one version file and tags bare
+  `vX.Y.Z`. It runs after the fold, on the fold commit, and creates each missing `<pkg>-v<VERSION>` tag.
 - Human PRs bump by hand: edit `packages/<pkg>/VERSION` and add a `packages/<pkg>/changelog.d/<name>.md`
   fragment. A fragment without a bump fails the fold, by design.
-- Image tags are unchanged (`latest` + short SHA). The package version is not an image tag.
+- Image tags are unchanged (`latest` + short SHA). The package version is not an image tag. A package's image
+  is pushed only on a merge that bumps that package's `VERSION` and changes something its image is built from,
+  so a source change merged without its bump ships nothing until the bump (the old `release.yml` pushed an
+  image for any change under `packages/<pkg>/`, tests and changelog included).
 
 ## Code Quality
 
