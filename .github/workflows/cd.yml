@@ -422,7 +422,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: tnoff/github-workflows/.github/workflows/techdocs-publish-oidc.yml@73ae0b68c09a87e2aebb27b8233602b3fbf289df  # techdocs-publish-oidc-v1.1.3
+    uses: tnoff/github-workflows/.github/workflows/techdocs-publish-oidc.yml@057fc60270d3857b4b14de0361b7e9b6ee2889a1  # techdocs-publish-oidc-v1.1.4
     with:
       entity_ref: default/Component/oke-scan
       techdocs_bucket_name: backstage_techdocs
