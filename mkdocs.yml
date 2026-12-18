@@ -5,6 +5,8 @@ nav:
   - Home: README.md
   - Development: DEVELOPMENT.md
   - Agents/Conventions: AGENTS.md
+  - Telemetry (scan): telemetry-scan.md
+  - Telemetry (ocir-cleanup): telemetry-ocir-cleanup.md
   - Contributing: CONTRIBUTING.md
 
 plugins:
