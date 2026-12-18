@@ -1,0 +1,16 @@
+doc: ../../docs/telemetry-ocir-cleanup.md
+logs:
+  ocir_cleanup.main:
+    fields: {}
+    levels:
+    - DEBUG
+    - ERROR
+    - INFO
+  ocir_cleanup.registry_client:
+    fields: {}
+    levels:
+    - DEBUG
+    - INFO
+    - WARNING
+metrics: {}
+spans: {}

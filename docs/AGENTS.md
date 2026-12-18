@@ -113,6 +113,8 @@ Two gauges, defined in `telemetry.create_metrics()`:
 
 `create_metrics()` returns `None` when `meter_provider` is `None`. Always check before recording (`if self.metrics: ...`).
 
+These two gauges, and the loggers whose lines are shipped over OTLP, are documented in `packages/scan/telemetry.yaml` (rendered to [telemetry-scan.md](telemetry-scan.md)); `packages/ocir_cleanup/telemetry.yaml` does the same for cleanup, which has logs only. The `otel-contract` pytest plugin fails a run when what the tests emit differs from the manifest, so add a new metric, label value or logger there. To regenerate one, add `--telemetry-update` to that package's pytest line in `tox.ini`, fill in any `TODO` descriptions, and commit the manifest and the rendered page. The packages that ship no OpenTelemetry run with `-p no:otel_contract`. A gauge only appears if a test drives it through the real `create_metrics()`, as `packages/scan/tests/test_telemetry_contract.py` does.
+
 ## Important Implementation Details
 
 ### `packages/core/src/oke_scanner_core/telemetry.py`
@@ -309,6 +311,7 @@ Current state: **100% line coverage**, pylint 10.00/10, bandit clean.
 2. Pass the `Metrics` instance to the module that needs it.
 3. Always check for `None` before recording (`if self.metrics:`).
 4. Document it in `README.md` if user-facing.
+5. Drive it through the real instrument in `packages/scan/tests/test_telemetry_contract.py` and run that package's tests with `--telemetry-update` so `packages/scan/telemetry.yaml` lists it.
 
 ### Testing locally
 1. Ensure `kubectl` can reach the target cluster.
