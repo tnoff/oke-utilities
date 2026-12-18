@@ -30,7 +30,7 @@ dev = [
     "pytest-mock==3.17.0",
     "pytest-asyncio==1.5.0",
     # Fails the tests when the telemetry they see differs from a package's telemetry.yaml.
-    "otel-contract @ git+https://github.com/tnoff/otel-contract@v0.3.1",
+    "otel-contract @ git+https://github.com/tnoff/otel-contract@v0.4.0",
 ]
 
 [tool.setuptools]
