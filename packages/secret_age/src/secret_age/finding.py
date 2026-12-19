@@ -14,6 +14,12 @@ class Layer(str, Enum):
     VAULT = "vault"
 
 
+class Kind(str, Enum):
+    """What a finding's `last_rotated` date means."""
+    ROTATION = "rotation"  # when the credential was last rotated
+    EXPIRY = "expiry"      # when a provider-enforced expiry lands (`expires-at` annotation)
+
+
 class Severity(str, Enum):
     """How urgent rotation is for a given finding."""
     OK = "ok"          # under WARN_DAYS
@@ -37,3 +43,8 @@ class Finding:
     severity: Severity
     rotation_command: str    # e.g. "terraform apply -replace=grafana_service_account_token.mcp_grafana"
     notes: str = ""          # free-form: which OCI user, which file, etc.
+    # Metric labels. `name` is empty for readers with no separate name (the metric then
+    # carries `identifier`); `namespace` is only set for Kubernetes Secrets.
+    name: str = ""
+    namespace: str = ""
+    kind: Kind = Kind.ROTATION

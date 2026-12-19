@@ -58,3 +58,17 @@ def test_traces_are_off_by_default_and_enabled_by_env(monkeypatch):
     monkeypatch.setenv("OTLP_TRACES_ENABLED", "true")
 
     assert SecretAgeConfig.from_env().otlp_traces_enabled is True
+
+
+def test_metrics_refresh_and_discord_report_settings(monkeypatch):
+    for k in ("OTLP_METRICS_ENABLED", "SECRET_AGE_REFRESH_SECONDS", "ENABLE_DISCORD_REPORT"):
+        monkeypatch.delenv(k, raising=False)
+    cfg = SecretAgeConfig.from_env()
+    assert (cfg.otlp_metrics_enabled, cfg.refresh_seconds, cfg.enable_discord_report) == (False, 0, True)
+    assert cfg.otlp_logs_enabled is False
+
+    monkeypatch.setenv("OTLP_METRICS_ENABLED", "true")
+    monkeypatch.setenv("SECRET_AGE_REFRESH_SECONDS", "3600")
+    monkeypatch.setenv("ENABLE_DISCORD_REPORT", "false")
+    cfg = SecretAgeConfig.from_env()
+    assert (cfg.otlp_metrics_enabled, cfg.refresh_seconds, cfg.enable_discord_report) == (True, 3600, False)

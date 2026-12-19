@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from dataclasses import replace
 from unittest.mock import Mock, patch
 
-from secret_age.finding import Severity
+from secret_age.finding import Kind, Severity
 from secret_age.readers.k8s import (
     read_findings, _grade, _to_date, ANNOTATION_KEY, EXPIRES_ANNOTATION,
     SENTINEL, _SKIP_SECRET_TYPES, ESO_MANAGED_LABEL, SKIP_ANNOTATION,
@@ -226,8 +226,8 @@ def test_expiry_annotation_rotate_when_past(cfg):
     assert exp[0].age_days <= 0
 
 
-def test_expiry_annotation_ignored_when_far_out(cfg):
-    # Expiry well beyond the warn window → no expiry finding (rotation one still emitted).
+def test_expiry_annotation_far_out_is_ok_but_still_reported(cfg):
+    # Expiry well beyond the warn window → an OK expiry finding, so the metric exists for it too.
     today = datetime.now(timezone.utc).date()
     far = (today + timedelta(days=365)).isoformat()
     secrets = [_secret(
@@ -235,8 +235,24 @@ def test_expiry_annotation_ignored_when_far_out(cfg):
         annotations={ANNOTATION_KEY: today.isoformat(), EXPIRES_ANNOTATION: far},
     )]
     findings = _run(cfg, secrets)
-    assert _expiry_findings(findings) == []
-    assert len(findings) == 1  # only the rotation-age finding
+    (exp,) = _expiry_findings(findings)
+    assert exp.severity == Severity.OK
+    assert exp.kind == Kind.EXPIRY
+    assert (exp.name, exp.namespace) == ("flux-system-https", "flux-system")
+    assert len(findings) == 2  # the rotation-age finding as well
+
+
+def test_findings_carry_name_and_namespace_for_metric_labels(cfg):
+    today = datetime.now(timezone.utc).date()
+    secrets = [
+        _secret("annotated", "apps", annotations={ANNOTATION_KEY: today.isoformat()}),
+        _secret("seeded", "apps", annotations={ANNOTATION_KEY: "unknown"}),
+    ]
+    by_name = {f.name: f for f in _run(cfg, secrets)}
+    assert by_name["annotated"].namespace == "apps"
+    assert by_name["annotated"].kind == Kind.ROTATION
+    assert by_name["seeded"].severity == Severity.UNKNOWN
+    assert by_name["seeded"].namespace == "apps"
 
 
 def test_expiry_annotation_sentinel_and_malformed_ignored(cfg):

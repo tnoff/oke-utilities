@@ -53,6 +53,21 @@ class SecretAgeConfig:
     # Spans over OTLP (OTLP_TRACES_ENABLED); off by default, spans are no-ops without it. Logs go to stdout only.
     otlp_traces_enabled: bool = False
 
+    # Gauges over OTLP (OTLP_METRICS_ENABLED): rotation and expiry timestamps per secret and the
+    # health of each reader. Mimir drops a series about five minutes after its last sample, so
+    # this is only useful together with refresh_seconds > 0. Off by default.
+    otlp_metrics_enabled: bool = False
+    # Never read from the environment: logs stay on stdout. Present because core's setup_telemetry
+    # looks at both switches.
+    otlp_logs_enabled: bool = False
+
+    # 0 (default): one pass, post the report, exit (the CronJob). > 0: stay up, re-read every
+    # source this many seconds and keep the gauges current; never posts the Discord report.
+    refresh_seconds: int = 0
+
+    # Post the Discord report at the end of a one-shot run. Ignored when refresh_seconds > 0.
+    enable_discord_report: bool = True
+
     # K8s Secrets carrying any of these (label, value) pairs are skipped for rotation age: they are
     # owned and renewed by an operator (cert-manager, the Flux Operator), so creationTimestamp says
     # nothing about rotation. Empty by default; set K8S_SKIP_LABELS in the deployment.
@@ -73,4 +88,7 @@ class SecretAgeConfig:
             enable_vault_reader=os.getenv("ENABLE_VAULT_READER", "false").lower() == "true",
             skip_labels=parse_label_selectors(os.getenv("K8S_SKIP_LABELS", "")),
             otlp_traces_enabled=os.getenv("OTLP_TRACES_ENABLED", "false").lower() == "true",
+            otlp_metrics_enabled=os.getenv("OTLP_METRICS_ENABLED", "false").lower() == "true",
+            refresh_seconds=int(os.getenv("SECRET_AGE_REFRESH_SECONDS", "0")),
+            enable_discord_report=os.getenv("ENABLE_DISCORD_REPORT", "true").lower() == "true",
         )
