@@ -66,6 +66,7 @@ spec:
     - component:default/dappertable
     - component:default/github-workflows
     - component:default/oke-scanner-core
+    - component:default/otel-contract
   consumesApis:
     - api:default/image-bump
 ---
@@ -101,6 +102,7 @@ spec:
   dependsOn:
     - component:default/dappertable
     - component:default/oke-scanner-core
+    - component:default/otel-contract
   consumesApis:
     - api:default/image-bump
 ---
@@ -122,6 +124,7 @@ spec:
   dependsOn:
     - component:default/dappertable
     - component:default/oke-scanner-core
+    - component:default/otel-contract
   consumesApis:
     - api:default/image-bump
 ---
@@ -144,6 +147,7 @@ spec:
   owner: group:default/admin
   lifecycle: experimental
   dependsOn:
+    - component:default/otel-contract
     # Creates the bucket, the seeded object and the bot this job writes as.
     - component:default/terraform
 ---
@@ -186,5 +190,6 @@ spec:
   system: workload-federation
   lifecycle: experimental
   dependsOn:
+    - component:default/otel-contract
     - component:default/rpst-sidecar
     - component:default/terraform
