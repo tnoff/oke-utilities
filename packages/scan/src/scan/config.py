@@ -13,6 +13,8 @@ class Config:
     otlp_insecure: bool
     otlp_metrics_enabled: bool
     otlp_logs_enabled: bool
+    # Spans over OTLP (OTLP_TRACES_ENABLED); off by default, spans are no-ops without it
+    otlp_traces_enabled: bool
 
     # Trivy configuration
     trivy_severity: str
@@ -42,6 +44,7 @@ class Config:
             otlp_insecure=os.getenv("OTLP_INSECURE", "true").lower() == "true",
             otlp_metrics_enabled=os.getenv("OTLP_METRICS_ENABLED", "false").lower() == "true",
             otlp_logs_enabled=os.getenv("OTLP_LOGS_ENABLED", "false").lower() == "true",
+            otlp_traces_enabled=os.getenv("OTLP_TRACES_ENABLED", "false").lower() == "true",
 
             # Trivy configuration
             trivy_severity=os.getenv("TRIVY_SEVERITY", "CRITICAL,HIGH"),

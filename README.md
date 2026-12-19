@@ -133,6 +133,7 @@ Kubernetes Secrets.
 | `OTLP_INSECURE` | No | `true` | Use insecure gRPC connection |
 | `OTLP_METRICS_ENABLED` | No | `false` | Enable OTLP metrics export |
 | `OTLP_LOGS_ENABLED` | No | `false` | Enable OTLP logs export |
+| `OTLP_TRACES_ENABLED` | No | `false` | Enable OTLP trace export (the run, its phases and each image or repository as spans; documented in the package's telemetry page) |
 | `TRIVY_SEVERITY` | No | `CRITICAL,HIGH` | Vulnerability severities to report |
 | `SCAN_IGNORE_UNFIXED` | No | `true` | Pass `--ignore-unfixed` to Trivy so findings with no upstream fix are left out of the report and metrics. Set `false` to report them too |
 | `TRIVY_TIMEOUT` | No | `300` | Scan timeout in seconds |
@@ -152,6 +153,7 @@ Kubernetes Secrets.
 | `OTLP_INSECURE` | No | `true` | Use insecure gRPC connection |
 | `OTLP_METRICS_ENABLED` | No | `false` | Enable OTLP metrics export |
 | `OTLP_LOGS_ENABLED` | No | `false` | Enable OTLP logs export |
+| `OTLP_TRACES_ENABLED` | No | `false` | Enable OTLP trace export (the run, its phases and each image or repository as spans; documented in the package's telemetry page) |
 | `SCAN_NAMESPACES` | No | (all) | Comma-separated namespaces to scan for deployed images |
 | `EXCLUDE_NAMESPACES` | No | `kube-system,...` | Namespaces to exclude |
 | `DISCORD_WEBHOOK_URL` | No | (disabled) | Discord webhook URL for cleanup recommendations / deletion results |

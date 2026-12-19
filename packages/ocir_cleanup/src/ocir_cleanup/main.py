@@ -13,15 +13,37 @@ import logging
 from logging import getLogger
 from typing import Optional
 
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.trace import SpanKind
+from oke_scanner_core.image import Image
 from oke_scanner_core.k8s_client import KubernetesClient
 from oke_scanner_core.log_redaction import install_log_redaction
-from oke_scanner_core.telemetry import setup_telemetry, shutdown_telemetry
+from oke_scanner_core.telemetry import setup_telemetry, setup_tracing, shutdown_telemetry
 
 from .config import CleanupConfig
 from .discord_notifier import DiscordNotifier
 from .registry_client import RegistryClient
 
 logger = getLogger(__name__)
+
+# Spans are no-ops until setup_tracing registers a provider (OTLP_TRACES_ENABLED)
+TRACER = trace.get_tracer(__name__)
+
+
+def _notified(send, *args, **kwargs):
+    """Send one Discord report inside its own CLIENT span."""
+    logger.debug("Sending Discord webhook notification...")
+    with TRACER.start_as_current_span("ocir_cleanup.discord.notify", kind=SpanKind.CLIENT):
+        send(*args, **kwargs)
+
+
+def _deleted(registry_client: RegistryClient, recommendations, phase: str) -> list[Image]:
+    """Delete the recommended images inside one span; `phase` is tags or orphans."""
+    with TRACER.start_as_current_span("ocir_cleanup.delete", kind=SpanKind.CLIENT, attributes={"phase": phase}) as span:
+        deleted = registry_client.delete_ocir_images(recommendations)
+        span.set_attribute("images", len(deleted))
+        return deleted
 
 
 def run_cleanup(
@@ -33,9 +55,20 @@ def run_cleanup(
     If ``CLEANUP_REPO`` is set, the cleanup is scoped to that single
     OCIR repo (used by producer pipelines that fire a one-off Job after
     pushing). Otherwise it sweeps every deployed image.
+
+    The whole sweep is one INTERNAL root span, `ocir_cleanup.run`: a cron Job, not a request or a message.
     """
+    with TRACER.start_as_current_span("ocir_cleanup.run", kind=SpanKind.INTERNAL,
+                                      attributes={"enabled": bool(config.ocir_cleanup_enabled)}) as span:
+        _sweep(config, notifier, span)
+
+
+def _sweep(config: CleanupConfig, notifier: Optional[DiscordNotifier], span):
+    """The tag and orphan sweep; puts its totals on the run's root span."""
     k8s_client = KubernetesClient(config.namespaces, config.exclude_namespaces)
-    discovered_images = k8s_client.get_all_images()
+    with TRACER.start_as_current_span("ocir_cleanup.k8s.discover", kind=SpanKind.CLIENT) as discover:
+        discovered_images = k8s_client.get_all_images()
+        discover.set_attribute("images", len(discovered_images))
 
     if config.cleanup_repo:
         logger.info(f"Cleanup scoped to repo: {config.cleanup_repo}")
@@ -53,40 +86,47 @@ def run_cleanup(
     registry_client = RegistryClient(config)
 
     logger.info("Checking for OCIR cleanup recommendations...")
-    cleanup_recommendations = registry_client.get_old_ocir_images(
-        images, keep_count=config.ocir_cleanup_keep_count,
-        extra_repositories=extras,
-    )
+    with TRACER.start_as_current_span("ocir_cleanup.recommend", kind=SpanKind.CLIENT) as recommend:
+        cleanup_recommendations = registry_client.get_old_ocir_images(
+            images, keep_count=config.ocir_cleanup_keep_count,
+            extra_repositories=extras,
+        )
+        recommended = sum(len(rec.tags_to_delete) for rec in cleanup_recommendations)
+        recommend.set_attribute("recommended", recommended)
     # The scan augments `images` in place with the configured extras; union the
     # extras explicitly too so the per-repo "nothing deleted" report stays
     # complete regardless of that in-place augmentation.
     scanned_repos = {f'{im.registry}/{im.repo_name}' for im in images if im.is_ocir_image}
     scanned_repos.update(f'{registry_client.oci_registry}/{extra}' for extra in extras)
     scanned_repos = sorted(scanned_repos)
+    span.set_attributes({"repos": len(scanned_repos), "recommended": recommended})
+    deleted = 0
 
     if config.ocir_cleanup_enabled:
-        deletion_results = registry_client.delete_ocir_images(cleanup_recommendations)
+        deletion_results = _deleted(registry_client, cleanup_recommendations, "tags")
+        deleted += len(deletion_results)
         if notifier:
-            logger.debug("Sending Discord webhook notification...")
-            notifier.send_deletion_results(deletion_results, scanned_repos)
+            _notified(notifier.send_deletion_results, deletion_results, scanned_repos)
     elif notifier:
-        logger.debug("Sending Discord webhook notification...")
-        notifier.send_cleanup_recommendations(cleanup_recommendations)
+        _notified(notifier.send_cleanup_recommendations, cleanup_recommendations)
 
     logger.info("Checking for orphaned platform manifests...")
-    orphan_recommendations = registry_client.get_orphaned_manifests(
-        images, extra_repositories=extras,
-    )
+    with TRACER.start_as_current_span("ocir_cleanup.orphans", kind=SpanKind.CLIENT) as orphans:
+        orphan_recommendations = registry_client.get_orphaned_manifests(
+            images, extra_repositories=extras,
+        )
+        orphans.set_attribute("orphaned", sum(len(rec.tags_to_delete) for rec in orphan_recommendations))
     for rec in orphan_recommendations:
         logger.info(f"Found {len(rec.tags_to_delete)} orphaned manifests in {rec.repository}")
 
     if config.ocir_cleanup_enabled:
-        orphans_deleted = registry_client.delete_ocir_images(orphan_recommendations)
+        orphans_deleted = _deleted(registry_client, orphan_recommendations, "orphans")
+        deleted += len(orphans_deleted)
         if orphans_deleted:
             logger.info(f"Deleted {len(orphans_deleted)} orphaned platform manifests")
         if notifier:
-            logger.debug("Sending Discord webhook notification...")
-            notifier.send_deletion_results(orphans_deleted, scanned_repos, is_orphaned=True)
+            _notified(notifier.send_deletion_results, orphans_deleted, scanned_repos, is_orphaned=True)
+    span.set_attribute("deleted", deleted)
 
 
 def main() -> int:
@@ -103,6 +143,7 @@ def main() -> int:
 
     meter_provider = None
     logger_provider = None
+    tracer_provider: Optional[TracerProvider] = None
 
     try:
         logger.debug("Loading configuration from environment variables")
@@ -113,6 +154,7 @@ def main() -> int:
 
     try:
         meter_provider, logger_provider = setup_telemetry(config)
+        tracer_provider = setup_tracing(config)
         notifier = DiscordNotifier(config.discord_webhook_url) if config.discord_webhook_url else None
 
         run_cleanup(config, notifier)
@@ -120,7 +162,7 @@ def main() -> int:
         logger.info("Run completed successfully")
 
     finally:
-        shutdown_telemetry(meter_provider, logger_provider, logger)
+        shutdown_telemetry(meter_provider, logger_provider, logger, tracer_provider)
 
     return 0
 

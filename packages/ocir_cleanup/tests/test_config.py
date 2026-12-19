@@ -78,6 +78,14 @@ class TestCleanupConfig:
         config = CleanupConfig.from_env()
         assert config.otlp_logs_enabled is True
 
+    def test_otlp_traces_default_off_and_enabled_by_env(self, monkeypatch):
+        """Spans are exported only when OTLP_TRACES_ENABLED=true."""
+        assert CleanupConfig.from_env().otlp_traces_enabled is False
+
+        monkeypatch.setenv("OTLP_TRACES_ENABLED", "true")
+
+        assert CleanupConfig.from_env().otlp_traces_enabled is True
+
     def test_ocir_cleanup_enabled(self, monkeypatch):
         """Test OCIR_CLEANUP_ENABLED=true."""
         monkeypatch.setenv("OCIR_CLEANUP_ENABLED", "true")

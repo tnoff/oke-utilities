@@ -115,6 +115,13 @@ Two gauges, defined in `telemetry.create_metrics()`:
 
 These two gauges, and the loggers whose lines are shipped over OTLP, are documented in `packages/scan/telemetry.yaml` (rendered to [telemetry-scan.md](telemetry-scan.md)); `packages/ocir_cleanup/telemetry.yaml` does the same for cleanup, which has logs only. The `otel-contract` pytest plugin fails a run when what the tests emit differs from the manifest, so add a new metric, label value or logger there. To regenerate one, add `--telemetry-update` to that package's pytest line in `tox.ini`, fill in any `TODO` descriptions, and commit the manifest and the rendered page. The packages that ship no OpenTelemetry run with `-p no:otel_contract`. A gauge only appears if a test drives it through the real `create_metrics()`, as `packages/scan/tests/test_telemetry_contract.py` does.
 
+## Traces
+
+With `OTLP_TRACES_ENABLED=true` each Job is one trace; both roots are INTERNAL (cron Jobs, not requests or messages), so a monitor finds them by root span, not by SERVER/CONSUMER kind. The tracer is `scan.telemetry.TRACER` for scan and `ocir_cleanup.main.TRACER` for the cleanup.
+- scan: `scan.run` (image, failed, skipped, critical, high totals; error status when a scan failed) with `scan.trivy.update_db`, `scan.k8s.discover`, one `scan.image` per image (CLIENT; `attempts`, `outcome`, finding counts; a failed scan is an error, an image gone from the registry is not) and `scan.discord.notify`.
+- ocir_cleanup: `ocir_cleanup.run` (repos, recommended, deleted) with `ocir_cleanup.k8s.discover`, `recommend`, `orphans`, `delete` (per `phase`) and `discord.notify`.
+- All are in each package's `telemetry.yaml` with their `kind`; tests read them with the `spans` fixture in the package's `tests/conftest.py`. The `main()` tests stub `setup_tracing` (autouse), because their Mock configs would otherwise enable a real OTLP exporter.
+
 ## Important Implementation Details
 
 ### `packages/core/src/oke_scanner_core/telemetry.py`

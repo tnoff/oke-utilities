@@ -41,4 +41,62 @@ metrics:
         max_values: 200
     type: gauge
     unit: '1'
-spans: {}
+spans:
+  scan.discord.notify:
+    attributes: {}
+    description: Send the scan report to the Discord webhook
+    kind: client
+  scan.image:
+    attributes:
+      attempts:
+        unbounded: a count for one run; span attribute only, never a metric label
+      critical:
+        unbounded: a count for one run; span attribute only, never a metric label
+      high:
+        unbounded: a count for one run; span attribute only, never a metric label
+      image:
+        bounded_by: repositories of the images in the cluster, one per image repo
+          (the same label as the image_scan metric)
+        max_values: 200
+      outcome:
+        values:
+        - bad_output
+        - failed
+        - no_results
+        - not_found
+        - ok
+        - timeout
+    description: Trivy scan of one image, retries included (`attempts`); `outcome`
+      is ok, not_found (gone from the registry; not an error, the caller decides),
+      failed, timeout, bad_output or no_results, the last four with error status
+    kind: client
+  scan.k8s.discover:
+    attributes:
+      images:
+        unbounded: a count for one run; span attribute only, never a metric label
+    description: List the images running in the cluster (pods in the scanned namespaces)
+    kind: client
+  scan.run:
+    attributes:
+      critical:
+        unbounded: a count for one run; span attribute only, never a metric label
+      failed:
+        unbounded: a count for one run; span attribute only, never a metric label
+      high:
+        unbounded: a count for one run; span attribute only, never a metric label
+      images:
+        unbounded: a count for one run; span attribute only, never a metric label
+      skipped:
+        unbounded: a count for one run; span attribute only, never a metric label
+    description: 'One scan Job: the Trivy database update, image discovery, a scan
+      of every image and the report. Error status when any scan failed'
+    kind: internal
+  scan.trivy.update_db:
+    attributes:
+      updated:
+        values:
+        - 'False'
+        - 'True'
+    description: Download the Trivy vulnerability database; `updated` is false when
+      it failed or timed out and the cached copy is used
+    kind: client
