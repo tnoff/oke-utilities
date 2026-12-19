@@ -1,1 +1,0 @@
-Added `setup_tracing(cfg)`, which registers an OTLP trace exporter (a `TracerProvider` with a batch span processor) when `cfg.otlp_traces_enabled` is true and does nothing otherwise, and a `tracer_provider` argument to `shutdown_telemetry` that flushes it. `setup_telemetry` is unchanged, so existing callers keep working.

@@ -5,6 +5,12 @@ All notable changes to `oke-scanner-core` (`packages/core`) are documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-19
+
+### Changed
+
+- Added `setup_tracing(cfg)`, which registers an OTLP trace exporter (a `TracerProvider` with a batch span processor) when `cfg.otlp_traces_enabled` is true and does nothing otherwise, and a `tracer_provider` argument to `shutdown_telemetry` that flushes it. `setup_telemetry` is unchanged, so existing callers keep working.
+
 ## [0.3.3] - 2026-12-17
 
 ### Changed
