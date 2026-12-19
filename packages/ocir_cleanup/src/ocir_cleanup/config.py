@@ -14,6 +14,8 @@ class CleanupConfig:
     otlp_insecure: bool
     otlp_metrics_enabled: bool
     otlp_logs_enabled: bool
+    # Spans over OTLP (OTLP_TRACES_ENABLED); off by default, spans are no-ops without it
+    otlp_traces_enabled: bool
 
     # Image-discovery configuration (shared with the scan image's scope)
     namespaces: list[str]
@@ -74,6 +76,7 @@ class CleanupConfig:
             otlp_insecure=os.getenv("OTLP_INSECURE", "true").lower() == "true",
             otlp_metrics_enabled=os.getenv("OTLP_METRICS_ENABLED", "false").lower() == "true",
             otlp_logs_enabled=os.getenv("OTLP_LOGS_ENABLED", "false").lower() == "true",
+            otlp_traces_enabled=os.getenv("OTLP_TRACES_ENABLED", "false").lower() == "true",
 
             # Image-discovery configuration
             namespaces=os.getenv("SCAN_NAMESPACES", "").split(",") if os.getenv("SCAN_NAMESPACES") else [],

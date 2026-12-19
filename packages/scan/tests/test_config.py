@@ -94,6 +94,14 @@ class TestConfig:
         config = Config.from_env()
         assert config.otlp_logs_enabled is True
 
+    def test_otlp_traces_default_off_and_enabled_by_env(self, monkeypatch):
+        """Spans are exported only when OTLP_TRACES_ENABLED=true."""
+        assert Config.from_env().otlp_traces_enabled is False
+
+        monkeypatch.setenv("OTLP_TRACES_ENABLED", "true")
+
+        assert Config.from_env().otlp_traces_enabled is True
+
     def test_trivy_platform(self, monkeypatch):
         """Test TRIVY_PLATFORM setting."""
         monkeypatch.setenv("TRIVY_PLATFORM", "linux/arm64")

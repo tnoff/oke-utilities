@@ -1,13 +1,17 @@
-"""Scan-specific telemetry: the "image_scan" and "image_scan_failed" gauge metrics. Generic OTel
+"""Scan-specific telemetry: the "image_scan" and "image_scan_failed" gauge metrics, and the tracer for its spans. Generic OTel
 setup/teardown lives in oke_scanner_core.telemetry, shared with cleanup.
 """
 
 from dataclasses import dataclass
 from typing import Any, Optional
+from opentelemetry import trace
 from opentelemetry.sdk.metrics import MeterProvider
-from oke_scanner_core.telemetry import setup_telemetry, shutdown_telemetry
+from oke_scanner_core.telemetry import setup_telemetry, setup_tracing, shutdown_telemetry
 
-__all__ = ["setup_telemetry", "shutdown_telemetry", "Metrics", "create_metrics"]
+__all__ = ["setup_telemetry", "setup_tracing", "shutdown_telemetry", "Metrics", "create_metrics", "TRACER"]
+
+# Spans are no-ops until setup_tracing registers a provider (OTLP_TRACES_ENABLED)
+TRACER = trace.get_tracer(__name__)
 
 
 @dataclass

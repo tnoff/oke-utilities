@@ -13,4 +13,53 @@ logs:
     - INFO
     - WARNING
 metrics: {}
-spans: {}
+spans:
+  ocir_cleanup.delete:
+    attributes:
+      images:
+        unbounded: a count for one run; span attribute only, never a metric label
+      phase:
+        values:
+        - orphans
+        - tags
+    description: Delete the recommended images from the registry; `phase` is tags
+      or orphans, `images` how many were deleted
+    kind: client
+  ocir_cleanup.discord.notify:
+    attributes: {}
+    description: Send one cleanup report to the Discord webhook
+    kind: client
+  ocir_cleanup.k8s.discover:
+    attributes:
+      images:
+        unbounded: a count for one run; span attribute only, never a metric label
+    description: List the images running in the cluster (pods in the cleaned namespaces)
+    kind: client
+  ocir_cleanup.orphans:
+    attributes:
+      orphaned:
+        unbounded: a count for one run; span attribute only, never a metric label
+    description: Find platform manifests no manifest list references any more (`orphaned`)
+    kind: client
+  ocir_cleanup.recommend:
+    attributes:
+      recommended:
+        unbounded: a count for one run; span attribute only, never a metric label
+    description: Find the old tags of each repository that the sweep would delete
+      (`recommended`)
+    kind: client
+  ocir_cleanup.run:
+    attributes:
+      deleted:
+        unbounded: a count for one run; span attribute only, never a metric label
+      enabled:
+        values:
+        - 'False'
+        - 'True'
+      recommended:
+        unbounded: a count for one run; span attribute only, never a metric label
+      repos:
+        unbounded: a count for one run; span attribute only, never a metric label
+    description: 'One cleanup Job: discovery, recommendations, deletion of old tags
+      when `enabled`, then the same for orphaned platform manifests'
+    kind: internal

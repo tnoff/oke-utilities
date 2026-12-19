@@ -10,9 +10,11 @@ import subprocess  # nosec B404
 from time import sleep
 from typing import Optional
 
+from opentelemetry.trace import SpanKind, Status, StatusCode
 from oke_scanner_core.image import Image
 
 from .config import Config
+from .telemetry import TRACER
 
 @dataclass
 class CVEDetails:
@@ -115,6 +117,12 @@ TRANSIENT_MARKERS = (
 )
 
 
+def _fail(span, outcome: str) -> None:
+    """Mark an image's scan span failed: its outcome, and an error status."""
+    span.set_attribute("outcome", outcome)
+    span.set_status(Status(StatusCode.ERROR, outcome))
+
+
 class ImageNotFoundError(Exception):
     """The image's tag or repository no longer exists in its registry."""
 
@@ -137,6 +145,13 @@ class TrivyScanner:
 
     def update_database(self) -> bool:
         """Update Trivy vulnerability database."""
+        with TRACER.start_as_current_span("scan.trivy.update_db", kind=SpanKind.CLIENT) as span:
+            self.db_updated = self._download_database()
+            span.set_attribute("updated", self.db_updated)
+            return self.db_updated
+
+    def _download_database(self) -> bool:
+        """Download the database; False on a timeout or failure, when the cached one is used."""
         try:
             subprocess.run(  # nosec B603 B607
                 ["nice", "-n", "15", "trivy", "image", "--download-db-only"],
@@ -147,7 +162,6 @@ class TrivyScanner:
             )
 
             logger.info("Trivy database updated successfully")
-            self.db_updated = True
             return True
 
         except subprocess.TimeoutExpired:
@@ -159,7 +173,23 @@ class TrivyScanner:
             return False
 
     def scan_image(self, image: Image) -> Optional[ScanResult]:
-        """Scan a container image for vulnerabilities."""
+        """Scan a container image for vulnerabilities.
+
+        One CLIENT span per image: the retries happen inside it (`attempts`), and `outcome` says how it ended.
+        A failed scan is an error status; an image that is gone from the registry is not, since the caller
+        decides whether that is a failure (a live pod runs it) or only history (finished pods name it).
+        """
+        with TRACER.start_as_current_span(
+            "scan.image", kind=SpanKind.CLIENT, attributes={"image": image.repo_name},
+            record_exception=False, set_status_on_exception=False,
+        ) as span:
+            result = self._trivy_scan(image, span)
+            if result:
+                span.set_attributes({"outcome": "ok", "critical": result.critical_count, "high": result.high_count})
+            return result
+
+    def _trivy_scan(self, image: Image, span) -> Optional[ScanResult]:
+        """Run Trivy against one image, retrying transient registry errors; None when the scan fails."""
         logger.info(f'Scanning image {image.full_name}')
         cmd = [
             "nice", "-n", "15",
@@ -179,6 +209,7 @@ class TrivyScanner:
 
         try:
             for attempt in range(1, self.cfg.trivy_retries + 2):
+                span.set_attribute("attempts", attempt)
                 try:
                     result = subprocess.run(  # nosec B603
                         cmd,
@@ -187,11 +218,15 @@ class TrivyScanner:
                         timeout=self.cfg.trivy_timeout + 30,
                         check=True,
                     )
-                    return self._parse_vulnerabilities(image, json_loads(result.stdout))
+                    parsed = self._parse_vulnerabilities(image, json_loads(result.stdout))
+                    if parsed is None:
+                        _fail(span, "no_results")
+                    return parsed
 
                 except subprocess.CalledProcessError as e:
                     stderr = e.stderr or ""
                     if any(marker in stderr for marker in IMAGE_GONE_MARKERS):
+                        span.set_attribute("outcome", "not_found")
                         raise ImageNotFoundError(image.full_name) from e
                     if attempt <= self.cfg.trivy_retries and any(marker in stderr for marker in TRANSIENT_MARKERS):
                         logger.warning(
@@ -200,14 +235,17 @@ class TrivyScanner:
                         self._cleanup_image_cache()
                         sleep(self.cfg.trivy_retry_delay * attempt)
                         continue
+                    _fail(span, "failed")
                     logger.error(f"Image scan failed: {image.full_name} - {stderr}")
                     return None
 
         except subprocess.TimeoutExpired:
+            _fail(span, "timeout")
             logger.error(f"Image scan timed out: {image.full_name}")
             return None
 
         except JSONDecodeError as e:
+            _fail(span, "bad_output")
             logger.error(f"Failed to parse Trivy output for {image.full_name}: {e}")
             return None
 
