@@ -13,9 +13,9 @@ oke-utilities/
 │   │                     # config; root pyproject.toml is the single source
 │   │                     # for both (see Code Quality below).
 │   ├── jwks_publisher/   # jwks-publisher: own package, own Dockerfile, own CronJob +
-│   │   │                 # entry point (`python -m jwks_publisher`). Does NOT depend on
-│   │   │                 # packages/core, kubernetes or OpenTelemetry: stdlib for the API
-│   │   │                 # server call, the OCI SDK for the one Object Storage object.
+│   │   │                 # entry point (`python -m jwks_publisher`). Stdlib for the API server call, the OCI SDK for the
+│   │   │                 # one Object Storage object; depends on packages/core[telemetry]
+│   │   │                 # only for the opt-in OTLP tracing.
 │   │   ├── Dockerfile
 │   │   ├── pyproject.toml
 │   │   ├── src/jwks_publisher/
@@ -29,7 +29,8 @@ oke-utilities/
 │   │   ├── main.go, config.go, exchange.go, sidecar.go
 │   │   └── *_test.go    # helpers_test.go holds the JWT builders and the fake identity domain
 │   ├── audit_watch/      # audit-watch: own package, own Dockerfile, a CronJob (`python -m audit_watch`).
-│   │   │                 # Resource principal auth; the OCI SDK is its only dependency.
+│   │   │                 # Resource principal auth; the OCI SDK does the work, and
+│   │   │                 # packages/core[telemetry] is there only for opt-in OTLP tracing.
 │   │   ├── Dockerfile
 │   │   ├── pyproject.toml
 │   │   ├── src/audit_watch/
@@ -113,13 +114,17 @@ Two gauges, defined in `telemetry.create_metrics()`:
 
 `create_metrics()` returns `None` when `meter_provider` is `None`. Always check before recording (`if self.metrics: ...`).
 
-These two gauges, and the loggers whose lines are shipped over OTLP, are documented in `packages/scan/telemetry.yaml` (rendered to [telemetry-scan.md](telemetry-scan.md)); `packages/ocir_cleanup/telemetry.yaml` does the same for cleanup, which has logs only. The `otel-contract` pytest plugin fails a run when what the tests emit differs from the manifest, so add a new metric, label value or logger there. To regenerate one, add `--telemetry-update` to that package's pytest line in `tox.ini`, fill in any `TODO` descriptions, and commit the manifest and the rendered page. The packages that ship no OpenTelemetry run with `-p no:otel_contract`. A gauge only appears if a test drives it through the real `create_metrics()`, as `packages/scan/tests/test_telemetry_contract.py` does.
+These two gauges, and the loggers whose lines are shipped over OTLP, are documented in `packages/scan/telemetry.yaml` (rendered to [telemetry-scan.md](telemetry-scan.md)); `packages/ocir_cleanup/telemetry.yaml` does the same for cleanup, which has logs only. The `otel-contract` pytest plugin fails a run when what the tests emit differs from the manifest, so add a new metric, label value or logger there. To regenerate one, add `--telemetry-update` to that package's pytest line in `tox.ini`, fill in any `TODO` descriptions, and commit the manifest and the rendered page. Only core runs with `-p no:otel_contract`; every package that emits spans names its own manifest in `tox.ini`. A gauge only appears if a test drives it through the real `create_metrics()`, as `packages/scan/tests/test_telemetry_contract.py` does.
 
 ## Traces
 
 With `OTLP_TRACES_ENABLED=true` each Job is one trace; both roots are INTERNAL (cron Jobs, not requests or messages), so a monitor finds them by root span, not by SERVER/CONSUMER kind. The tracer is `scan.telemetry.TRACER` for scan and `ocir_cleanup.main.TRACER` for the cleanup.
 - scan: `scan.run` (image, failed, skipped, critical, high totals; error status when a scan failed) with `scan.trivy.update_db`, `scan.k8s.discover`, one `scan.image` per image (CLIENT; `attempts`, `outcome`, finding counts; a failed scan is an error, an image gone from the registry is not) and `scan.discord.notify`.
 - ocir_cleanup: `ocir_cleanup.run` (repos, recommended, deleted) with `ocir_cleanup.k8s.discover`, `recommend`, `orphans`, `delete` (per `phase`) and `discord.notify`.
+- secret_age: `secret_age.run` (finding and actionable totals, `readers_failed`; error status when a reader failed, though the Job still exits 0) with one `secret_age.reader` per enabled reader (`reader`, `findings`) and `secret_age.report`.
+- audit_watch: `audit_watch.run` (compartments, resource events, flagged; error only when the span could not be audited, since flags are alerts) with `audit_watch.control_plane.lookup`, `audit_watch.compartments.list` and one `audit_watch.audit.list` per compartment. `run()` puts the totals on the current span, which `main()` makes the root.
+- jwks_publisher: `jwks_publisher.run` whose `outcome` says how the pass ended (current, published, dry_run, or the failure) with key counts only, with `jwks_publisher.live.fetch`, `hosted.read` and `hosted.write`. Never put a key id or key value, an etag or the key set on a span; the tracer is `jwks_publisher.telemetry.TRACER`.
+- secret_age, jwks_publisher and audit_watch send only traces over OTLP (logs stay on stdout, so their manifests list the loggers under `ignore.loggers`). Their images carry `oke-scanner-core[telemetry]` for that alone, which brings the OpenTelemetry SDK and core's kubernetes client; keep their pins on the same `core-vX.Y.Z` tag as scan and ocir_cleanup (Renovate groups them).
 - All are in each package's `telemetry.yaml` with their `kind`; tests read them with the `spans` fixture in the package's `tests/conftest.py`. The `main()` tests stub `setup_tracing` (autouse), because their Mock configs would otherwise enable a real OTLP exporter.
 
 ## Important Implementation Details
