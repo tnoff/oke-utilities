@@ -5,6 +5,12 @@ All notable changes to `secret-age-tracker` (`packages/secret_age`) are document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-19
+
+### Changed
+
+- Added OTLP tracing, off unless `OTLP_TRACES_ENABLED=true`: a `secret_age.run` root span (finding and actionable totals, `readers_failed`, with error status when a reader failed though the Job still exits 0), one `secret_age.reader` span per enabled reader (`reader`, `findings`) and `secret_age.report` for the Discord post. Documented with kinds in `telemetry.yaml`. Logs stay on stdout. The image now carries the OpenTelemetry SDK through `oke-scanner-core[telemetry]`, pinned to core 0.4.0.
+
 ## [0.4.1] - 2026-12-16
 
 ### Changed

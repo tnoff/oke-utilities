@@ -5,6 +5,12 @@ All notable changes to `audit-watch` (`packages/audit_watch`) are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-19
+
+### Changed
+
+- Added OTLP tracing, off unless `OTLP_TRACES_ENABLED=true`: an `audit_watch.run` root span (compartments, resource events and flagged counts; error status only when the span could not be audited) with `audit_watch.control_plane.lookup`, `audit_watch.compartments.list` and one `audit_watch.audit.list` per compartment. Documented with kinds in `telemetry.yaml`. Logs stay on stdout. The package now depends on `oke-scanner-core[telemetry]`, pinned to core 0.4.0, only for this; the working dependency is still the OCI SDK.
+
 ## [0.1.3] - 2026-12-16
 
 ### Changed

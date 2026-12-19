@@ -5,6 +5,12 @@ All notable changes to `jwks-publisher` (`packages/jwks_publisher`) are document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-19
+
+### Changed
+
+- Added OTLP tracing, off unless `OTLP_TRACES_ENABLED=true`: a `jwks_publisher.run` root span whose `outcome` says how the pass ended (current, published, dry_run, or the failure) with key counts only, never key ids, and `jwks_publisher.live.fetch`, `jwks_publisher.hosted.read` and `jwks_publisher.hosted.write` client spans. Documented with kinds in `telemetry.yaml`. Logs stay on stdout. The package now depends on `oke-scanner-core[telemetry]`, pinned to core 0.4.0, only for this; the working dependency is still the OCI SDK.
+
 ## [0.1.3] - 2026-12-16
 
 ### Changed
