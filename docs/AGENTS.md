@@ -93,7 +93,7 @@ oke-utilities/
 
 ## Observability Pattern
 
-Logs and metrics are exported via OTLP. **Tracing was deliberately removed** — do not add `tracer.start_as_current_span(...)` blocks back without explicit user direction.
+Logs and metrics are exported via OTLP. Traces are too, but **off by default**: `oke_scanner_core.telemetry.setup_tracing(cfg)` registers the exporter only when `cfg.otlp_traces_enabled` (`OTLP_TRACES_ENABLED=true`) is set, so a package adds spans with `trace.get_tracer(...)` and they are no-ops until then. Tracing was removed once (commit `ca552cf`) and re-added on the user's explicit direction; keep spans coarse (a run, a phase, one image or repo) and never put secrets, webhook URLs or credentials in attributes.
 
 ```python
 from logging import getLogger
@@ -118,7 +118,7 @@ These two gauges, and the loggers whose lines are shipped over OTLP, are documen
 ## Important Implementation Details
 
 ### `packages/core/src/oke_scanner_core/telemetry.py`
-`setup_telemetry(cfg) -> tuple[Optional[MeterProvider], Optional[LoggerProvider]]`. `cfg` just needs `otlp_metrics_enabled`/`otlp_logs_enabled` attributes -- any package's own Config dataclass satisfies this structurally. Each provider is `None` if that OTLP component is disabled. Resource attributes come from `OTELResourceDetector()`. `shutdown_telemetry(meter_provider, logger_provider, logger=None)` flushes and shuts down whichever providers are non-`None`; duck-typed on `.force_flush()`/`.shutdown()`, called from each package's own `main()` `finally:` block.
+`setup_telemetry(cfg) -> tuple[Optional[MeterProvider], Optional[LoggerProvider]]`. `cfg` just needs `otlp_metrics_enabled`/`otlp_logs_enabled` attributes -- any package's own Config dataclass satisfies this structurally. Each provider is `None` if that OTLP component is disabled. Resource attributes come from `OTELResourceDetector()`. `setup_tracing(cfg) -> Optional[TracerProvider]` is separate so adopting it does not change `setup_telemetry`'s return: with `cfg.otlp_traces_enabled` it registers a `TracerProvider` with a batch OTLP span processor as the global provider, else returns `None`. `shutdown_telemetry(meter_provider, logger_provider, logger=None, tracer_provider=None)` flushes and shuts down whichever providers are non-`None`; duck-typed on `.force_flush()`/`.shutdown()`, called from each package's own `main()` `finally:` block.
 
 Gated behind the `oke-scanner-core[telemetry]` extra (see File Structure above) -- don't add a new import here without checking it doesn't leak the OTel SDK into secret_age's dependency set.
 
@@ -304,7 +304,7 @@ Current state: **100% line coverage**, pylint 10.00/10, bandit clean.
 1. `from logging import getLogger`
 2. `logger = getLogger(__name__)` at module level.
 3. Don't attach a log handler — the root logger's OTLP handler already exports it.
-4. **Don't add tracing spans** — tracing is intentionally not wired up.
+4. Spans, where a step is worth timing, come from `trace.get_tracer(__name__)` (no-ops unless `OTLP_TRACES_ENABLED`); document each in the package's `telemetry.yaml` with its `kind`.
 
 ### Adding a new metric
 1. Add the gauge/counter creation to `create_metrics()` in `packages/scan/src/scan/telemetry.py` and add it as a field on the `Metrics` dataclass. (Scan-only concept -- `packages/ocir_cleanup` has no metrics instrument of its own today.)
@@ -322,7 +322,7 @@ Current state: **100% line coverage**, pylint 10.00/10, bandit clean.
 ## Common Pitfalls
 
 1. **DO NOT** use `structlog` — stick to standard `logging.getLogger()`.
-2. **DO NOT** add tracing back without confirming intent — it was deliberately removed (logs + metrics only).
+2. **DO NOT** put secrets, webhook URLs, credentials or per-CVE detail in span attributes, and keep spans coarse; tracing is opt-in (`OTLP_TRACES_ENABLED`).
 3. **DO NOT** reintroduce `Image.version` / `ImageVersion` / semver comparison — they were removed along with the image-update check.
 4. **DO NOT** forget to update `packages/scan/tests/conftest.py::base_config` or `packages/ocir_cleanup/tests/conftest.py::base_config` when adding a field to the respective Config; each fixture constructs its dataclass directly, so a missing field raises `TypeError`.
 5. **DO NOT** forget to check `if self.metrics:` before recording — it can be `None`.

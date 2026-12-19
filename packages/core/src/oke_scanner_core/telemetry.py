@@ -1,4 +1,4 @@
-"""OpenTelemetry configuration for logs and metrics, shared by every image
+"""OpenTelemetry configuration for logs, metrics and traces, shared by every image
 that runs with OTLP enabled (scan, cleanup -- not secret_age, which has no
 OpenTelemetry setup at all).
 
@@ -10,7 +10,7 @@ stays exactly as lean as before this module existed.
 import logging
 from logging import Logger, getLogger
 from typing import Any, Optional
-from opentelemetry import metrics
+from opentelemetry import metrics, trace
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
 from opentelemetry.sdk.resources import get_aggregated_resources, OTELResourceDetector
@@ -18,6 +18,9 @@ from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExp
 from opentelemetry.exporter.otlp.proto.http.log_exporter import OTLPLogExporter
 from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
 from opentelemetry.sdk.logs import LoggerProvider
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.logs import set_logger_provider
 from opentelemetry.instrumentation.logging.handler import LoggingHandler
 
@@ -76,9 +79,30 @@ def setup_telemetry(cfg: Any) -> tuple[Optional[MeterProvider], Optional[LoggerP
     return meter_provider, logger_provider
 
 
+def setup_tracing(cfg: Any) -> Optional[TracerProvider]:
+    """Initialize the OTLP trace exporter when `cfg.otlp_traces_enabled` is set.
+
+    Separate from `setup_telemetry` so a caller adopts tracing without its
+    return value changing. Off by default: with the flag unset nothing is
+    registered, the global tracer stays a no-op, and spans cost nothing.
+    Pass the result to `shutdown_telemetry` as `tracer_provider` so the
+    spans of a short-lived Job are flushed before it exits.
+    """
+    if not cfg.otlp_traces_enabled:
+        logging.info("OTLP traces disabled")
+        return None
+    resource = get_aggregated_resources(detectors=[OTELResourceDetector()])
+    tracer_provider = TracerProvider(resource=resource)
+    tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+    trace.set_tracer_provider(tracer_provider)
+    logging.info("OTLP traces enabled")
+    return tracer_provider
+
+
 def shutdown_telemetry(meter_provider: Optional[MeterProvider],
                         logger_provider: Optional[LoggerProvider],
-                        logger: Optional[Logger] = None) -> None:
+                        logger: Optional[Logger] = None,
+                        tracer_provider: Optional[TracerProvider] = None) -> None:
     """Flush and shut down whichever OTel providers are non-None.
 
     Duck-typed on `.force_flush()`/`.shutdown()`, so the function body
@@ -93,6 +117,13 @@ def shutdown_telemetry(meter_provider: Optional[MeterProvider],
         meter_provider.force_flush(timeout_millis=30000)
         meter_provider.shutdown()
         log.debug("Metrics flushed")
+
+    # Spans first: ending them can log, and the logs are flushed after
+    if tracer_provider:
+        log.debug("Flushing traces...")
+        tracer_provider.force_flush(timeout_millis=30000)
+        tracer_provider.shutdown()
+        log.debug("Traces flushed")
 
     if logger_provider:
         log.debug("Flushing logs...")

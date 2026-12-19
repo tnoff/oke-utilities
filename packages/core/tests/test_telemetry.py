@@ -2,7 +2,7 @@
 
 import logging
 from unittest.mock import Mock, patch
-from oke_scanner_core.telemetry import _ExcludeExporterLogs, setup_telemetry, shutdown_telemetry
+from oke_scanner_core.telemetry import _ExcludeExporterLogs, setup_telemetry, setup_tracing, shutdown_telemetry
 
 
 class TestSetupTelemetry:
@@ -94,6 +94,14 @@ class TestShutdownTelemetry:
         logger_provider.force_flush.assert_called_once_with(timeout_millis=30000)
         logger_provider.shutdown.assert_called_once()
 
+    def test_flushes_and_shuts_down_the_tracer_provider(self):
+        tracer_provider = Mock()
+
+        shutdown_telemetry(None, None, tracer_provider=tracer_provider)
+
+        tracer_provider.force_flush.assert_called_once_with(timeout_millis=30000)
+        tracer_provider.shutdown.assert_called_once()
+
     def test_skips_none_providers(self):
         # Should not raise when both are None.
         shutdown_telemetry(None, None)
@@ -106,6 +114,37 @@ class TestShutdownTelemetry:
 
         logger.info.assert_any_call("Shutting down telemetry...")
         logger.info.assert_any_call("Telemetry shutdown complete")
+
+
+class TestSetupTracing:
+    """Tracing is opt-in and does not change what setup_telemetry returns."""
+
+    def test_disabled_registers_nothing(self):
+        with patch('oke_scanner_core.telemetry.trace') as trace_module:
+            assert setup_tracing(Mock(otlp_traces_enabled=False)) is None
+        trace_module.set_tracer_provider.assert_not_called()
+
+    @patch('oke_scanner_core.telemetry.BatchSpanProcessor')
+    @patch('oke_scanner_core.telemetry.TracerProvider')
+    @patch('oke_scanner_core.telemetry.OTLPSpanExporter')
+    def test_enabled_registers_a_batching_provider(self, mock_exporter_class, mock_provider_class, mock_processor_class):
+        with patch('oke_scanner_core.telemetry.trace') as trace_module:
+            provider = setup_tracing(Mock(otlp_traces_enabled=True))
+        assert provider is mock_provider_class.return_value
+        trace_module.set_tracer_provider.assert_called_once_with(provider)
+        # A batch processor around the OTLP exporter, so a span's end never waits on the network
+        mock_processor_class.assert_called_once_with(mock_exporter_class.return_value)
+        provider.add_span_processor.assert_called_once_with(mock_processor_class.return_value)
+
+    @patch('oke_scanner_core.telemetry.OTLPSpanExporter')
+    def test_spans_reach_the_exporter_on_shutdown(self, mock_exporter_class):
+        with patch('oke_scanner_core.telemetry.trace'):
+            provider = setup_tracing(Mock(otlp_traces_enabled=True))
+        with provider.get_tracer('test').start_as_current_span('probe'):
+            pass
+        shutdown_telemetry(None, None, tracer_provider=provider)
+        (exported,), _ = mock_exporter_class.return_value.export.call_args
+        assert [span.name for span in exported] == ['probe']
 
 
 class TestExcludeExporterLogs:
