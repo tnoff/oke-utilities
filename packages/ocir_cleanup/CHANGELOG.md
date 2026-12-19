@@ -5,6 +5,12 @@ All notable changes to `ocir-cleanup` (`packages/ocir_cleanup`) are documented i
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-19
+
+### Changed
+
+- Added OTLP tracing, off unless `OTLP_TRACES_ENABLED=true`: an `ocir_cleanup.run` root span for the Job (repositories, recommended and deleted counts) with `ocir_cleanup.k8s.discover`, `ocir_cleanup.recommend`, `ocir_cleanup.orphans`, `ocir_cleanup.delete` (per phase) and `ocir_cleanup.discord.notify` children. Documented with kinds in `telemetry.yaml`. Needs `oke-scanner-core` 0.4.0, which the pin now names.
+
 ## [0.1.8] - 2026-12-16
 
 ### Changed

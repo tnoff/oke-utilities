@@ -5,6 +5,12 @@ All notable changes to `oke-scan` (`packages/scan`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-19
+
+### Changed
+
+- Added OTLP tracing, off unless `OTLP_TRACES_ENABLED=true`: a `scan.run` root span for the Job with the image, failure, skip and finding totals, `scan.trivy.update_db`, `scan.k8s.discover`, one `scan.image` span per image (retry `attempts`, `outcome`, finding counts) and `scan.discord.notify`. Documented with kinds in `telemetry.yaml`. Needs `oke-scanner-core` 0.4.0, which the pin now names.
+
 ## [0.2.1] - 2026-12-12
 
 ### Changed
