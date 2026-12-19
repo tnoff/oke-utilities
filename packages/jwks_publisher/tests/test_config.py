@@ -16,6 +16,12 @@ def test_from_env_defaults(monkeypatch):
     assert cfg.oci_profile == "DEFAULT"
     assert cfg.request_timeout == 15
     assert cfg.dry_run is False
+    assert cfg.otlp_traces_enabled is False
+
+
+def test_traces_are_enabled_by_env(monkeypatch):
+    monkeypatch.setenv("OTLP_TRACES_ENABLED", "true")
+    assert JwksPublisherConfig.from_env().otlp_traces_enabled is True
 
 
 def test_from_env_overrides(monkeypatch):
@@ -34,3 +40,12 @@ def test_from_env_overrides(monkeypatch):
     assert (cfg.oci_config_file, cfg.oci_profile) == ("/oci/config", "bot")
     assert cfg.request_timeout == 5
     assert cfg.dry_run is True
+
+
+def test_traces_are_off_by_default_and_enabled_by_env(monkeypatch):
+    monkeypatch.delenv("OTLP_TRACES_ENABLED", raising=False)
+    assert JwksPublisherConfig.from_env().otlp_traces_enabled is False
+
+    monkeypatch.setenv("OTLP_TRACES_ENABLED", "true")
+
+    assert JwksPublisherConfig.from_env().otlp_traces_enabled is True

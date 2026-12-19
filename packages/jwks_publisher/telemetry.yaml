@@ -1,0 +1,52 @@
+doc: ../../docs/telemetry-jwks-publisher.md
+ignore:
+  loggers:
+  - jwks_publisher
+logs: {}
+metrics: {}
+spans:
+  jwks_publisher.hosted.read:
+    attributes:
+      found:
+        values:
+        - 'False'
+        - 'True'
+    description: 'Read the hosted key set object from Object Storage (twice on a publish:
+      the current copy, then the read-back); `found` is false when the object does
+      not exist'
+    kind: client
+  jwks_publisher.hosted.write:
+    attributes: {}
+    description: Overwrite the hosted object, only if it is still the version that
+      was read (`if_match`); a lost race is an error
+    kind: client
+  jwks_publisher.live.fetch:
+    attributes: {}
+    description: Read the live key set from the API server with the pod's ServiceAccount
+      token
+    kind: client
+  jwks_publisher.run:
+    attributes:
+      added:
+        unbounded: a count for one run; span attribute only, never a metric label
+      keys:
+        unbounded: a count for one run; span attribute only, never a metric label
+      outcome:
+        values:
+        - current
+        - dry_run
+        - hosted_missing
+        - hosted_unreadable
+        - live_unreadable
+        - misconfigured
+        - published
+        - verify_failed
+        - write_failed
+      removed:
+        unbounded: a count for one run; span attribute only, never a metric label
+    description: 'One mirror pass of the cluster key set into the hosted object. `outcome`
+      says how it ended (current, published, dry_run, or a failure: misconfigured,
+      live_unreadable, hosted_unreadable, hosted_missing, write_failed, verify_failed);
+      `keys`, `added` and `removed` are counts, never key ids. Error status on any
+      failure'
+    kind: internal

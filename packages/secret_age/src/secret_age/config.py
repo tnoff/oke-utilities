@@ -50,6 +50,9 @@ class SecretAgeConfig:
     # before its IAM policy exists does not start failing; the CronJob turns it on.
     enable_vault_reader: bool = False
 
+    # Spans over OTLP (OTLP_TRACES_ENABLED); off by default, spans are no-ops without it. Logs go to stdout only.
+    otlp_traces_enabled: bool = False
+
     # K8s Secrets carrying any of these (label, value) pairs are skipped for rotation age: they are
     # owned and renewed by an operator (cert-manager, the Flux Operator), so creationTimestamp says
     # nothing about rotation. Empty by default; set K8S_SKIP_LABELS in the deployment.
@@ -69,4 +72,5 @@ class SecretAgeConfig:
             enable_layer1_reader=os.getenv("ENABLE_LAYER1_READER", "true").lower() == "true",
             enable_vault_reader=os.getenv("ENABLE_VAULT_READER", "false").lower() == "true",
             skip_labels=parse_label_selectors(os.getenv("K8S_SKIP_LABELS", "")),
+            otlp_traces_enabled=os.getenv("OTLP_TRACES_ENABLED", "false").lower() == "true",
         )

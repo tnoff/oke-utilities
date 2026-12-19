@@ -1,8 +1,8 @@
 # Own the secret-age tracker's dependency set: kubernetes, oci, requests,
-# dappertable. No Trivy binary, no OpenTelemetry SDK/exporters -- this
-# CronJob never scans images and has no OTLP setup at all (plain stdout
-# logging only). oke-scanner-core comes from its pinned core-vX.Y.Z tag tarball
-# (see pyproject.toml), not from packages/core in this checkout.
+# dappertable. No Trivy binary -- this CronJob never scans images. Logs are plain stdout;
+# the OpenTelemetry SDK/exporter come with oke-scanner-core[telemetry] for the opt-in
+# OTLP tracing only (OTLP_TRACES_ENABLED). oke-scanner-core comes from its pinned
+# core-vX.Y.Z tag tarball (see pyproject.toml), not from packages/core in this checkout.
 FROM python:3.15-slim AS py-builder
 
 RUN apt-get update && \

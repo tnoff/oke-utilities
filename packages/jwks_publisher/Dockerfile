@@ -1,6 +1,8 @@
-# The JWKS publisher's whole dependency set is the OCI SDK: it reads the key set
-# from the API server with the standard library and writes one Object Storage
-# object. No kubernetes client, no oke-scanner-core, no OpenTelemetry, no Trivy.
+# The JWKS publisher reads the key set from the API server with the standard library
+# and writes one Object Storage object, so the OCI SDK is its working dependency.
+# oke-scanner-core[telemetry] (pinned to its core-vX.Y.Z tag tarball) is here only for the
+# opt-in OTLP tracing (OTLP_TRACES_ENABLED); it brings the OpenTelemetry SDK/exporter and,
+# as core's own dependency, a kubernetes client this job never uses. No Trivy.
 # Build context is the repo root, like the other images.
 FROM python:3.15-slim AS py-builder
 

@@ -32,6 +32,9 @@ class JwksPublisherConfig:
     # Log what would change but write nothing.
     dry_run: bool = False
 
+    # Spans over OTLP (OTLP_TRACES_ENABLED); off by default, spans are no-ops without it. Logs go to stdout only.
+    otlp_traces_enabled: bool = False
+
     @classmethod
     def from_env(cls) -> "JwksPublisherConfig":
         return cls(
@@ -43,4 +46,5 @@ class JwksPublisherConfig:
             oci_profile=os.getenv("OCI_PROFILE", "DEFAULT"),
             request_timeout=int(os.getenv("REQUEST_TIMEOUT", "15")),
             dry_run=os.getenv("DRY_RUN", "false").lower() == "true",
+            otlp_traces_enabled=os.getenv("OTLP_TRACES_ENABLED", "false").lower() == "true",
         )

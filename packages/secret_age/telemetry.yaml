@@ -1,0 +1,37 @@
+doc: ../../docs/telemetry-secret-age.md
+ignore:
+  loggers:
+  - secret_age
+logs: {}
+metrics: {}
+spans:
+  secret_age.reader:
+    attributes:
+      findings:
+        unbounded: a count for one run; span attribute only, never a metric label
+      reader:
+        values:
+        - k8s
+        - layer1
+        - oci
+        - vault
+    description: 'One reader (`reader`: oci, k8s, layer1 or vault) listing its findings
+      (`findings`); error status, with the exception, when it failed and the run went
+      on without it'
+    kind: client
+  secret_age.report:
+    attributes: {}
+    description: Post the report tables and the full CSV to the Discord webhook
+    kind: client
+  secret_age.run:
+    attributes:
+      actionable:
+        unbounded: a count for one run; span attribute only, never a metric label
+      findings:
+        unbounded: a count for one run; span attribute only, never a metric label
+      readers_failed:
+        unbounded: a count for one run; span attribute only, never a metric label
+    description: 'One tracker Job: every enabled reader, the aggregation and the Discord
+      report. `findings` and `actionable` are the report totals; error status when
+      any reader failed, though the Job still exits 0'
+    kind: internal
