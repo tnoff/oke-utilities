@@ -1,0 +1,43 @@
+doc: ../../docs/telemetry-audit-watch.md
+ignore:
+  loggers:
+  - audit_watch
+  - root
+logs: {}
+metrics: {}
+spans:
+  audit_watch.audit.list:
+    attributes:
+      resource_events:
+        unbounded: a count for one run; span attribute only, never a metric label
+    description: List one compartment's Audit events for the window and keep the resource-principal
+      ones (`resource_events`)
+    kind: client
+  audit_watch.compartments.list:
+    attributes:
+      compartments:
+        unbounded: a count for one run; span attribute only, never a metric label
+    description: List the active compartments under the tenancy (`compartments`, the
+      tenancy included)
+    kind: client
+  audit_watch.control_plane.lookup:
+    attributes:
+      addresses:
+        unbounded: a count for one run; span attribute only, never a metric label
+    description: Read the API server addresses, so the cluster operating itself is
+      not flagged; `addresses` is how many were found. A failure is an error span
+      but the run carries on
+    kind: client
+  audit_watch.run:
+    attributes:
+      compartments:
+        unbounded: a count for one run; span attribute only, never a metric label
+      flagged:
+        unbounded: a count for one run; span attribute only, never a metric label
+      resource_events:
+        unbounded: a count for one run; span attribute only, never a metric label
+    description: 'One audit of the last window: the compartment listing, an Audit
+      query per compartment and the summary. `resource_events` and `flagged` count
+      events, `compartments` the tenancy and its subtree; error status only when the
+      span could not be audited (flags are alerts, not failures)'
+    kind: internal

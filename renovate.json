@@ -22,7 +22,7 @@
       "additionalBranchPrefix": "dev-"
     },
     {
-      "description": "oke-scanner-core is a runtime dependency of scan, secret_age and ocir_cleanup, pinned to this repo's own core-vX.Y.Z tag tarball. Like dappertable it is tracked by custom.regex, which the shared python preset leaves unprefixed, so without this rule the update skips ci.yml's bump-version job (gated on renovate/dev-*) and the dependents never cut a release. All three pins share one depName, so they land in ONE PR and stay on the same tag, which tox needs (it installs all three in one env).",
+      "description": "oke-scanner-core is a runtime dependency of scan, secret_age, ocir_cleanup, audit_watch and jwks_publisher, pinned to this repo's own core-vX.Y.Z tag tarball. Like dappertable it is tracked by custom.regex, which the shared python preset leaves unprefixed, so without this rule the update skips ci.yml's bump-version job (gated on renovate/dev-*) and the dependents never cut a release. All the pins share one depName, so they land in ONE PR and stay on the same tag, which tox needs (it installs them all in one env).",
       "matchManagers": [
         "custom.regex"
       ],

@@ -7,6 +7,9 @@ nav:
   - Agents/Conventions: AGENTS.md
   - Telemetry (scan): telemetry-scan.md
   - Telemetry (ocir-cleanup): telemetry-ocir-cleanup.md
+  - Telemetry (secret-age): telemetry-secret-age.md
+  - Telemetry (jwks-publisher): telemetry-jwks-publisher.md
+  - Telemetry (audit-watch): telemetry-audit-watch.md
   - Contributing: CONTRIBUTING.md
 
 plugins:

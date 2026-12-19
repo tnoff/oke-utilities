@@ -24,12 +24,18 @@ from logging import getLogger
 from typing import Optional
 
 import oci
+from opentelemetry import trace
+from opentelemetry.trace import SpanKind, Status, StatusCode
+from oke_scanner_core.telemetry import setup_tracing, shutdown_telemetry
 
 from .classify import UNNAMED, flags, in_networks, is_check
 from .config import ConfigError, WatchConfig
 from .control_plane import ControlPlaneError, api_server_ips
 
 logger = getLogger(__name__)
+
+# Spans are no-ops until setup_tracing registers a provider (OTLP_TRACES_ENABLED)
+TRACER = trace.get_tracer(__name__)
 
 RESOURCE_AUTH = "resource"
 # At most this many distinct samples of the request detail are kept per group: enough to name the caller,
@@ -39,13 +45,15 @@ DETAIL_SAMPLES = 3
 
 def compartments(identity, tenancy_id: str) -> list[str]:
     """The tenancy and every active compartment under it that the principal can see."""
-    found = oci.pagination.list_call_get_all_results(
-        identity.list_compartments,
-        tenancy_id,
-        compartment_id_in_subtree=True,
-        lifecycle_state="ACTIVE",
-    ).data
-    return [tenancy_id] + [c.id for c in found]
+    with TRACER.start_as_current_span("audit_watch.compartments.list", kind=SpanKind.CLIENT) as span:
+        found = oci.pagination.list_call_get_all_results(
+            identity.list_compartments,
+            tenancy_id,
+            compartment_id_in_subtree=True,
+            lifecycle_state="ACTIVE",
+        ).data
+        span.set_attribute("compartments", len(found) + 1)
+        return [tenancy_id] + [c.id for c in found]
 
 
 def describe(event) -> str:
@@ -108,6 +116,9 @@ def run(
 
     `control_plane` is the set of API server addresses: events from them are the cluster operating
     itself, so they are grouped apart and their writes are not flagged (their refusals still are).
+
+    The totals (compartments, resource events, flagged) go on the current span, which `main` makes the
+    `audit_watch.run` root; each compartment's listing is its own CLIENT span.
     """
     end = (now or datetime.now(timezone.utc)) - timedelta(minutes=cfg.lag_minutes)
     start = end - timedelta(minutes=cfg.window_minutes)
@@ -124,15 +135,19 @@ def run(
     total = 0
     for comp in comps:
         try:
-            for name, status, ip, event_type, method, check, detail in resource_events(audit, comp, start, end):
-                total += 1
-                # The method and the check are part of the group: an unnamed POST must not hide inside a group of
-                # unnamed GETs, nor behind a read-only check. So is whether the OKE service made the call.
-                key = (name, status, event_type, ip in control_plane, method, check, in_networks(ip, cfg.oke_service_networks))
-                groups[key] += 1
-                sources[key].add(ip)
-                if detail and len(details[key]) < DETAIL_SAMPLES:
-                    details[key].add(detail)
+            with TRACER.start_as_current_span("audit_watch.audit.list", kind=SpanKind.CLIENT) as span:
+                listed = 0
+                for name, status, ip, event_type, method, check, detail in resource_events(audit, comp, start, end):
+                    listed += 1
+                    # The method and the check are part of the group: an unnamed POST must not hide inside a group of
+                    # unnamed GETs, nor behind a read-only check. So is whether the OKE service made the call.
+                    key = (name, status, event_type, ip in control_plane, method, check, in_networks(ip, cfg.oke_service_networks))
+                    groups[key] += 1
+                    sources[key].add(ip)
+                    if detail and len(details[key]) < DETAIL_SAMPLES:
+                        details[key].add(detail)
+                span.set_attribute("resource_events", listed)
+                total += listed
         except oci.exceptions.ServiceError as exc:
             logger.error("Cannot list audit events for a compartment: %s %s", exc.status, exc.message)
             return 1
@@ -161,11 +176,12 @@ def run(
         "audit-watch summary start=%s end=%s compartments=%d resource_events=%d flagged=%d",
         start.strftime("%Y-%m-%dT%H:%M:%SZ"), end.strftime("%Y-%m-%dT%H:%M:%SZ"), len(comps), total, flagged,
     )
+    trace.get_current_span().set_attributes({"compartments": len(comps), "resource_events": total, "flagged": flagged})
     return 0
 
 
 def main(argv: Optional[list[str]] = None) -> int:
-    """Build clients from the pod's resource principal and audit one span."""
+    """Read the config, set up tracing and audit one span under the `audit_watch.run` root."""
     del argv
     logging.basicConfig(
         level=logging.INFO,
@@ -177,13 +193,30 @@ def main(argv: Optional[list[str]] = None) -> int:
     except ConfigError as exc:
         logger.error("Bad configuration: %s", exc)
         return 1
+    tracer_provider = setup_tracing(cfg)
+    try:
+        # A cron Job, not a request or a message: an INTERNAL root. An audit that could not run is an error;
+        # flagged events are alerts, not failures, and leave it OK.
+        with TRACER.start_as_current_span("audit_watch.run", kind=SpanKind.INTERNAL) as span:
+            code = watch(cfg)
+            if code:
+                span.set_status(Status(StatusCode.ERROR, "the span could not be audited"))
+            return code
+    finally:
+        shutdown_telemetry(None, None, logger, tracer_provider)
+
+
+def watch(cfg: WatchConfig) -> int:
+    """Build clients from the pod's resource principal and audit one span; the exit code."""
     try:
         signer = oci.auth.signers.get_resource_principals_signer()
     except Exception as exc:  # pylint: disable=broad-exception-caught
         logger.error("Cannot build the resource principal signer: %s", exc)
         return 1
     try:
-        control_plane = api_server_ips()
+        with TRACER.start_as_current_span("audit_watch.control_plane.lookup", kind=SpanKind.CLIENT) as span:
+            control_plane = api_server_ips()
+            span.set_attribute("addresses", len(control_plane))
         logger.info("audit-watch control plane ips=%s", ",".join(sorted(control_plane)))
     except ControlPlaneError as exc:
         # Not fatal: without the addresses the control plane's writes are flagged like any other, which

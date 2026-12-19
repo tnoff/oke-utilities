@@ -49,3 +49,12 @@ def test_parse_label_selectors_empty_and_empty_value():
 def test_parse_label_selectors_rejects_malformed(raw):
     with pytest.raises(ValueError):
         parse_label_selectors(raw)
+
+
+def test_traces_are_off_by_default_and_enabled_by_env(monkeypatch):
+    monkeypatch.delenv("OTLP_TRACES_ENABLED", raising=False)
+    assert SecretAgeConfig.from_env().otlp_traces_enabled is False
+
+    monkeypatch.setenv("OTLP_TRACES_ENABLED", "true")
+
+    assert SecretAgeConfig.from_env().otlp_traces_enabled is True

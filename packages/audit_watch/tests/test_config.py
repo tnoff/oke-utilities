@@ -45,3 +45,12 @@ def test_rejects_bad_networks(monkeypatch, value):
     monkeypatch.setenv("OKE_SERVICE_CIDRS", value)
     with pytest.raises(ConfigError):
         WatchConfig.from_env()
+
+
+def test_traces_are_off_by_default_and_enabled_by_env(monkeypatch):
+    monkeypatch.delenv("OTLP_TRACES_ENABLED", raising=False)
+    assert WatchConfig.from_env().otlp_traces_enabled is False
+
+    monkeypatch.setenv("OTLP_TRACES_ENABLED", "true")
+
+    assert WatchConfig.from_env().otlp_traces_enabled is True

@@ -1,4 +1,6 @@
-# The OCI SDK is the whole dependency set: no kubernetes client, no oke-scanner-core.
+# The OCI SDK plus oke-scanner-core[telemetry], pinned to its core-vX.Y.Z tag tarball, only for the opt-in OTLP
+# tracing (OTLP_TRACES_ENABLED): that brings the OpenTelemetry SDK/exporter and, as core's own dependency, the
+# kubernetes client, which this job never uses.
 # Build context is the repo root, like the other images.
 FROM python:3.15-slim AS py-builder
 

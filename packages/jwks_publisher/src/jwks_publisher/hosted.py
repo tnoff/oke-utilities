@@ -5,8 +5,10 @@ from logging import getLogger
 from typing import Optional
 
 import oci
+from opentelemetry.trace import SpanKind
 
 from .config import JwksPublisherConfig
+from .telemetry import TRACER
 
 logger = getLogger(__name__)
 
@@ -35,13 +37,16 @@ class HostedJwks:
 
     def read(self) -> Optional[tuple[str, str]]:
         """Return (body, etag) of the hosted object, or None if it does not exist."""
-        try:
-            response = self._client.get_object(self.namespace, self.bucket, self.object_name)
-        except oci.exceptions.ServiceError as exc:
-            if exc.status == 404:
-                return None
-            raise
-        return response.data.content.decode("utf-8"), response.headers.get("etag")
+        with TRACER.start_as_current_span("jwks_publisher.hosted.read", kind=SpanKind.CLIENT) as span:
+            try:
+                response = self._client.get_object(self.namespace, self.bucket, self.object_name)
+            except oci.exceptions.ServiceError as exc:
+                if exc.status == 404:
+                    span.set_attribute("found", False)
+                    return None
+                raise
+            span.set_attribute("found", True)
+            return response.data.content.decode("utf-8"), response.headers.get("etag")
 
     def write(self, body: str, etag: Optional[str]) -> None:
         """Overwrite the object, but only if it is still the version we read.
@@ -50,12 +55,13 @@ class HostedJwks:
         silently clobbered. The policy ("use objects") allows an overwrite but not
         a create, so a missing object is an error, not something to repair here.
         """
-        self._client.put_object(
-            self.namespace,
-            self.bucket,
-            self.object_name,
-            body.encode("utf-8"),
-            content_type="application/json",
-            cache_control="no-store",
-            if_match=etag,
-        )
+        with TRACER.start_as_current_span("jwks_publisher.hosted.write", kind=SpanKind.CLIENT):
+            self._client.put_object(
+                self.namespace,
+                self.bucket,
+                self.object_name,
+                body.encode("utf-8"),
+                content_type="application/json",
+                cache_control="no-store",
+                if_match=etag,
+            )

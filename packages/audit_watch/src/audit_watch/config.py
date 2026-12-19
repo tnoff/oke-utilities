@@ -32,6 +32,9 @@ class WatchConfig:
     # succeeds. Empty means nothing is excused: the same calls from anywhere else are always reported.
     oke_service_networks: tuple = ()
 
+    # Spans over OTLP (OTLP_TRACES_ENABLED); off by default, spans are no-ops without it. Logs go to stdout only.
+    otlp_traces_enabled: bool = False
+
     @classmethod
     def from_env(cls) -> "WatchConfig":
         """Read and validate the environment."""
@@ -54,4 +57,5 @@ class WatchConfig:
             lag_minutes=lag,
             known_writes=frozenset(n.strip() for n in names.split(",") if n.strip()),
             oke_service_networks=networks,
+            otlp_traces_enabled=os.getenv("OTLP_TRACES_ENABLED", "false").lower() == "true",
         )
