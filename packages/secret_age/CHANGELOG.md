@@ -5,6 +5,12 @@ All notable changes to `secret-age-tracker` (`packages/secret_age`) are document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-20
+
+### Changed
+
+- Added OTLP gauges and a long-lived refresh mode (tnoff/oke-utilities#258). With `OTLP_METRICS_ENABLED=true` and `SECRET_AGE_REFRESH_SECONDS` > 0 the tracker stays up, re-reads every source on that interval and exports `secret_last_rotated_timestamp_seconds`, `secret_expires_timestamp_seconds` and `secret_rotation_unknown` (labels `source`, `name`, `namespace`) so age and thresholds live in Grafana alert rules. A failed reader keeps its last values; its `secret_age.reader` span, in error, is the signal. `ENABLE_DISCORD_REPORT=false` skips the Discord report of a one-shot run; the refresh mode never posts it. The `expires-at` finding is now emitted for every annotated Secret (graded OK when more than the warn window away), so it counts in the report's OK total.
+
 ## [0.5.0] - 2026-12-19
 
 ### Changed
