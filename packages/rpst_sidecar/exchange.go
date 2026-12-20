@@ -31,12 +31,21 @@ const (
 )
 
 // ExchangeError means the exchange failed. Messages never contain the client secret or any token.
-type ExchangeError struct{ msg string }
+type ExchangeError struct {
+	msg string
+	// HTTP status of the token endpoint's answer, 0 when there was none (an unreadable input file, a refused connection).
+	status int
+}
 
 func (e *ExchangeError) Error() string { return e.msg }
 
 func exchangeErrorf(format string, args ...any) error {
-	return &ExchangeError{fmt.Sprintf(format, args...)}
+	return &ExchangeError{msg: fmt.Sprintf(format, args...)}
+}
+
+// statusErrorf is an exchange failure after the token endpoint answered with status.
+func statusErrorf(status int, format string, args ...any) error {
+	return &ExchangeError{msg: fmt.Sprintf(format, args...), status: status}
 }
 
 // newHTTPClient never follows redirects: the request carries the client secret and the SA token.
@@ -181,18 +190,18 @@ func exchange(cfg Config, key *rsa.PrivateKey, client *http.Client) (string, str
 	text := string(body)
 	status := response.StatusCode
 	if status < 200 || status > 299 {
-		return "", "", exchangeErrorf("HTTP %d: %s", status, redact(text, secrets, httpErrorBodyChars))
+		return "", "", statusErrorf(status, "HTTP %d: %s", status, redact(text, secrets, httpErrorBodyChars))
 	}
 	if status != http.StatusOK {
-		return "", "", exchangeErrorf("HTTP %d: %s", status, redact(text, secrets, errorBodyChars))
+		return "", "", statusErrorf(status, "HTTP %d: %s", status, redact(text, secrets, errorBodyChars))
 	}
 	var payload map[string]any
 	if err := json.Unmarshal(body, &payload); err != nil || payload == nil {
-		return "", "", exchangeErrorf("response is not a JSON object")
+		return "", "", statusErrorf(status, "response is not a JSON object")
 	}
 	token, ok := payload["token"].(string)
 	if !ok || token == "" {
-		return "", "", exchangeErrorf("response has no token")
+		return "", "", statusErrorf(status, "response has no token")
 	}
 	return token, saToken, nil
 }

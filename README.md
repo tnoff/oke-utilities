@@ -295,7 +295,11 @@ the token endpoint are never followed (the request carries the client secret).
 | `OUTPUT_DIR` | No | `/var/run/rpst/out` | Shared memory-backed volume that receives the files below |
 | `RPST_EXP_MINUTES` | No | `180` | Requested RPST lifetime, integer 15..720 |
 | `REFRESH_FRACTION` | No | `0.5` | Refresh once this fraction (0 < x < 1) of the token's real lifetime (its `exp` minus `iat`) has passed; falls back to `RPST_EXP_MINUTES` if the claims are missing |
-| `POD_NAME`, `POD_NAMESPACE`, `SERVICE_ACCOUNT_NAME` | No | `unknown` | Downward API values, used only in the audit log line |
+| `POD_NAME`, `POD_NAMESPACE`, `SERVICE_ACCOUNT_NAME` | No | `unknown` | Downward API values, used in the audit log line and as span attributes |
+| `OTLP_TRACES_ENABLED` | No | `false` | Send spans over OTLP (see "Tracing"). Only the exact value `true`, in any case, turns it on |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | No | | Collector base URL, e.g. `http://otel-collector.monitoring.svc.cluster.local:4318`; spans go to `<it>/v1/traces`. `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is used as given, and wins when both are set |
+| `OTEL_SERVICE_NAME` | No | `rpst-sidecar` | `service.name` of the spans, the same value the log collector gives the sidecar's logs |
+| `OTEL_RESOURCE_ATTRIBUTES` | No | | `key=value,key=value` resource attributes, e.g. `deployment.environment=prod` |
 
 Files written to `OUTPUT_DIR`, mode `0640`, each atomically (temp file in the
 same directory, fsync, rename):
@@ -324,6 +328,41 @@ exits 1 with one line saying why.
 `rpst` is written, 1 if the exchange (or the write) fails, with no retries. It is
 a canary for the whole chain (ServiceAccount token, trust, JWKS fetch, exchange
 secret); run it from a CronJob and alert on the Job failing or going stale.
+
+### Tracing
+
+Off by default: without `OTLP_TRACES_ENABLED=true` the sidecar behaves exactly as before and opens no
+connection. When on, each refresh is one trace: an `rpst_sidecar.refresh` span with an
+`rpst_sidecar.exchange` client span for the token request (its `http.status_code` is the identity domain's
+answer). A failure is an error span carrying the same redacted message as the log; success ends `OK`.
+`--once` traces too, and flushes before it exits, so a canary CronJob leaves one trace per run. `--check` never
+traces (it runs as a probe every few seconds). The attributes and what bounds them are in
+the "Telemetry (rpst-sidecar)" docs page (`docs/telemetry-rpst-sidecar.md`).
+
+The OTLP exporter is hand-written (OTLP over HTTP with the JSON encoding, `Content-Type: application/json`),
+so the binary stays standard-library only. `OTEL_EXPORTER_OTLP_PROTOCOL` is not read: it is always JSON.
+Tracing cannot get in the way of the exchange: a missing or malformed endpoint logs one warning and runs without
+tracing, spans are posted from a background goroutine with a 3 second timeout, a full queue (64 spans) drops spans
+instead of waiting, and a collector that is down is logged once until it recovers. Spans never contain the
+token, the private key or the client secret.
+
+A refresh happens about every 90 minutes (the default 180 minute lifetime, refreshed at half), so there are
+roughly 16 traces per pod per day. The collector's span metrics expire after 30 minutes without a sample, so
+they are not a way to count exchanges; use the traces to see why one failed, and the log lines below to count.
+
+### Log lines other things read
+
+Grafana panels and alert rules in `tnoff/docker-apps` match these lines as text, in the Loki stream
+`service_name="rpst-sidecar"`. Changing their wording blanks them, and `go test` pins them:
+
+- `RPST exchange failed (attempt N), retrying in ...` (WARNING, one per failed attempt of the loop): the RPST
+  Exchange Failing alert matches `RPST exchange failed \(attempt ([89]|[1-9][0-9]+)\)`, so it fires from attempt 8,
+  about four minutes of consecutive failures. The Workload Federation "Exchange failures" panels count
+  `RPST exchange failed`.
+- `RPST exchange failed: <error>` (ERROR, from `--once` only, with no attempt counter): what the canary
+  CronJob's logs show when it fails.
+- `rpst issued jti=... namespace=... pod=... service_account=<name> ...` (INFO, one per successful
+  exchange): the "Tokens issued by ServiceAccount" panel reads `service_account=`.
 
 Through `rpst_sidecar` 0.1.0 (repo version 0.10.19) the sidecar was Python; the
 image no longer answers `python -m rpst_sidecar ...`, so probes and `command:`/`args:`

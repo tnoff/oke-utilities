@@ -1,0 +1,46 @@
+# Written by hand: this Go service is not covered by the otel-contract pytest plugin, so nothing observes
+# it. `go test` (manifest_test.go) keeps the span and logger names below in step with the code; the rest
+# is the author's word. The log lines Grafana parses are listed in the README ("RPST sidecar").
+component: rpst-sidecar
+doc: ../../docs/telemetry-rpst-sidecar.md
+logs:
+  rpst_sidecar.main:
+    fields: {}
+    levels:
+    - ERROR
+    - INFO
+    - WARNING
+metrics: {}
+service: rpst-sidecar
+source: manual
+spans:
+  rpst_sidecar.exchange:
+    attributes:
+      http.status_code:
+        bounded_by: HTTP status codes the identity domain's token endpoint answers with
+        max_values: 20
+    description: The token-exchange request to the identity domain; `http.status_code` is the answer's
+      status and is absent when there was no answer (an unreadable input file, a refused connection).
+      Error status on any failure, carrying the same redacted message as the log
+    kind: client
+  rpst_sidecar.refresh:
+    attributes:
+      lifetime_minutes:
+        unbounded: the token's lifetime in minutes, normally the requested 180; span attribute only, never a metric label
+      namespace:
+        bounded_by: namespaces that run a pod with an rpst sidecar
+        max_values: 20
+      outcome:
+        values:
+        - exchange_failed
+        - ok
+        - write_failed
+      pod:
+        unbounded: one value per pod, replaced on every roll; span attribute only, never a metric label
+      service_account:
+        bounded_by: ServiceAccounts that federate their token to OCI through an rpst sidecar
+        max_values: 50
+    description: One refresh, the exchange and the write of `rpst` and `private.pem` (every
+      refresh of the loop, or the single run of `--once`). `outcome` says how it ended; `lifetime_minutes`
+      is set only on success. Off unless `OTLP_TRACES_ENABLED` is true. Error status on any failure
+    kind: internal

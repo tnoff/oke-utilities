@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/rsa"
+	"errors"
 	"fmt"
 	"math"
 	"math/rand/v2"
@@ -121,8 +122,10 @@ type Sidecar struct {
 	key        *rsa.PrivateKey
 	client     *http.Client
 	keyWritten bool
-	jitter     func(float64) float64
-	sleep      func(context.Context, float64)
+	// Nil unless tracing is on; a nil tracer makes every span a no-op.
+	tracer *tracer
+	jitter func(float64) float64
+	sleep  func(context.Context, float64)
 }
 
 func newSidecar(cfg Config, key *rsa.PrivateKey, client *http.Client) (*Sidecar, error) {
@@ -142,28 +145,58 @@ func newSidecar(cfg Config, key *rsa.PrivateKey, client *http.Client) (*Sidecar,
 //
 // Fails with an *ExchangeError on an exchange failure, or a filesystem error if the volume is not writable.
 func (s *Sidecar) refreshOnce() (float64, error) {
+	refresh := s.tracer.start(spanRefresh, spanKindInternal, nil)
+	refresh.set("service_account", s.cfg.ServiceAccountName)
+	refresh.set("namespace", s.cfg.PodNamespace)
+	refresh.set("pod", s.cfg.PodName)
+	delay, outcome, err := s.refresh(refresh)
+	refresh.set("outcome", outcome)
+	if err != nil {
+		refresh.fail(err.Error())
+	} else {
+		refresh.succeed()
+	}
+	refresh.finish()
+	return delay, err
+}
+
+// refresh is refreshOnce's work. outcome says how it ended: ok, exchange_failed or write_failed.
+func (s *Sidecar) refresh(parent *span) (float64, string, error) {
+	call := s.tracer.start(spanExchange, spanKindClient, parent)
 	rpst, saToken, err := exchange(s.cfg, s.key, s.client)
 	if err != nil {
-		return 0, err
+		var failure *ExchangeError
+		if errors.As(err, &failure) && failure.status != 0 {
+			call.set("http.status_code", failure.status)
+		}
+		call.fail(err.Error())
+		call.finish()
+		return 0, "exchange_failed", err
 	}
+	call.set("http.status_code", http.StatusOK)
+	call.succeed()
+	call.finish()
 	if !s.keyWritten {
 		// Once, and before the first rpst, so a reader never sees a token without its key.
 		keyPEM, err := privatePEM(s.key)
 		if err != nil {
-			return 0, err
+			return 0, "write_failed", err
 		}
 		if err := writer(filepath.Join(s.cfg.OutputDir, privateKeyFile), keyPEM, fileMode); err != nil {
-			return 0, err
+			return 0, "write_failed", err
 		}
 		s.keyWritten = true
 	}
 	// No trailing newline: the OCI SDK fails with "Invalid crypto padding" otherwise.
 	if err := writer(filepath.Join(s.cfg.OutputDir, rpstFile), []byte(rpst), fileMode); err != nil {
-		return 0, err
+		return 0, "write_failed", err
 	}
 	claims := jwtClaims(rpst)
 	s.audit(claims, jwtClaims(saToken))
-	return refreshDelay(claims, s.cfg), nil
+	if minutes := lifetimeSeconds(claims, s.cfg.ExpMinutes) / 60; minutes > 0 {
+		parent.set("lifetime_minutes", minutes)
+	}
+	return refreshDelay(claims, s.cfg), "ok", nil
 }
 
 // audit logs one INFO line per successful exchange: which workload got which token. No secrets.

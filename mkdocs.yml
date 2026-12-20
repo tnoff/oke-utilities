@@ -10,6 +10,7 @@ nav:
   - Telemetry (secret-age): telemetry-secret-age.md
   - Telemetry (jwks-publisher): telemetry-jwks-publisher.md
   - Telemetry (audit-watch): telemetry-audit-watch.md
+  - Telemetry (rpst-sidecar): telemetry-rpst-sidecar.md
   - Contributing: CONTRIBUTING.md
 
 plugins:
