@@ -5,6 +5,12 @@ All notable changes to `rpst-sidecar` (`packages/rpst_sidecar`) are documented i
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-20
+
+### Changed
+
+- Add opt-in tracing: with `OTLP_TRACES_ENABLED=true` and `OTEL_EXPORTER_OTLP_ENDPOINT` set, each refresh sends an `rpst_sidecar.refresh` span with an `rpst_sidecar.exchange` client span (the identity domain's HTTP status; error status on failure; `OK` on success), over OTLP/HTTP JSON written with the standard library, so the binary is still dependency-free. Off by default, the behaviour is unchanged without it, and a bad endpoint or a down collector never affects an exchange. Also adds `telemetry.yaml` and a telemetry page for the sidecar, and tests that pin the log lines Grafana matches as text.
+
 ## [0.3.1] - 2026-12-11
 
 ### Changed
