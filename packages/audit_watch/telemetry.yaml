@@ -5,6 +5,7 @@ ignore:
   - root
 logs: {}
 metrics: {}
+service: audit-watch
 spans:
   audit_watch.audit.list:
     attributes:

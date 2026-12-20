@@ -1,3 +1,4 @@
+component: ocir-cleanup
 doc: ../../docs/telemetry-ocir-cleanup.md
 logs:
   ocir_cleanup.main:
@@ -13,6 +14,7 @@ logs:
     - INFO
     - WARNING
 metrics: {}
+service: ocir-cleanup-cronjob
 spans:
   ocir_cleanup.delete:
     attributes:
