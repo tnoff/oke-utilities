@@ -4,6 +4,7 @@ ignore:
   - jwks_publisher
 logs: {}
 metrics: {}
+service: jwks-publisher
 spans:
   jwks_publisher.hosted.read:
     attributes:

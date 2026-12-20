@@ -1,3 +1,4 @@
+component: secret-age-tracker
 doc: ../../docs/telemetry-secret-age.md
 ignore:
   loggers:
@@ -61,6 +62,7 @@ metrics:
         - vault
     type: gauge
     unit: '1'
+service: secret-age-exporter
 spans:
   secret_age.reader:
     attributes:
