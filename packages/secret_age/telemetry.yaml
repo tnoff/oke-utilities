@@ -3,7 +3,64 @@ ignore:
   loggers:
   - secret_age
 logs: {}
-metrics: {}
+metrics:
+  secret_expires_timestamp_seconds:
+    description: When a provider-enforced expiry (expires-at annotation) lands, epoch
+      seconds
+    labels:
+      name:
+        bounded_by: the secrets the readers list (Kubernetes Secrets, OCI IAM credentials,
+          vault secrets), one series per secret
+        max_values: 500
+      namespace:
+        bounded_by: namespaces of the Kubernetes Secrets; empty for every other source
+        max_values: 100
+      source:
+        values:
+        - k8s-secret
+        - layer1-ledger
+        - oci-iam
+        - vault
+    type: gauge
+    unit: s
+  secret_last_rotated_timestamp_seconds:
+    description: When the secret was last rotated (epoch seconds, midnight UTC); age
+      is time() minus this
+    labels:
+      name:
+        bounded_by: the secrets the readers list (Kubernetes Secrets, OCI IAM credentials,
+          vault secrets), one series per secret
+        max_values: 500
+      namespace:
+        bounded_by: namespaces of the Kubernetes Secrets; empty for every other source
+        max_values: 100
+      source:
+        values:
+        - k8s-secret
+        - layer1-ledger
+        - oci-iam
+        - vault
+    type: gauge
+    unit: s
+  secret_rotation_unknown:
+    description: 1 for a secret whose rotation date is the 'unknown' sentinel, so
+      it has no timestamp series
+    labels:
+      name:
+        bounded_by: the secrets the readers list (Kubernetes Secrets, OCI IAM credentials,
+          vault secrets), one series per secret
+        max_values: 500
+      namespace:
+        bounded_by: namespaces of the Kubernetes Secrets; empty for every other source
+        max_values: 100
+      source:
+        values:
+        - k8s-secret
+        - layer1-ledger
+        - oci-iam
+        - vault
+    type: gauge
+    unit: '1'
 spans:
   secret_age.reader:
     attributes:
@@ -31,7 +88,8 @@ spans:
         unbounded: a count for one run; span attribute only, never a metric label
       readers_failed:
         unbounded: a count for one run; span attribute only, never a metric label
-    description: 'One tracker Job: every enabled reader, the aggregation and the Discord
-      report. `findings` and `actionable` are the report totals; error status when
-      any reader failed, though the Job still exits 0'
+    description: 'One tracker pass (the Job, or one refresh of the exporter): every
+      enabled reader, the aggregation and, in a one-shot run, the Discord report.
+      `findings` and `actionable` are the report totals; error status when any reader
+      failed, though the pass still completes'
     kind: internal

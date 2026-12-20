@@ -20,7 +20,7 @@ from kubernetes import client
 from oke_scanner_core.k8s_auth import load_k8s_config
 
 from ..config import SecretAgeConfig
-from ..finding import Finding, Layer, Severity
+from ..finding import Finding, Kind, Layer, Severity
 
 logger = getLogger(__name__)
 
@@ -75,9 +75,10 @@ def _expiry_finding(s, annotations: dict, today: date, cfg: SecretAgeConfig) -> 
     fails closed on — Flux stops reconciling once it lapses). terraform
     stamps the expiry as an annotation; we surface it here.
 
-    Returns None when the annotation is absent, the sentinel, malformed,
-    or the expiry is still further out than the warn window. age_days is
-    days-until-expiry (negative once expired).
+    Returns None when the annotation is absent, the sentinel or malformed.
+    age_days is days-until-expiry (negative once expired). An expiry further
+    out than the warn window is still returned, graded OK, so the metric
+    exists for every annotated Secret and not only near the deadline.
     """
     raw = annotations.get(EXPIRES_ANNOTATION)
     if not raw or raw == SENTINEL:
@@ -93,16 +94,21 @@ def _expiry_finding(s, annotations: dict, today: date, cfg: SecretAgeConfig) -> 
 
     days_left = (expires - today).days
     if days_left > cfg.warn_days:
-        return None  # not yet worth surfacing
+        severity = Severity.OK
+    else:
+        severity = Severity.ROTATE if days_left <= 0 else Severity.WARN
 
     return Finding(
         layer=Layer.K8S_SECRET,
         identifier=f"{s.metadata.name} ({s.metadata.namespace}/) [expiry]",
         last_rotated=expires,
         age_days=days_left,
-        severity=Severity.ROTATE if days_left <= 0 else Severity.WARN,
+        severity=severity,
         rotation_command="See runbooks/secret-rotation.md (Cluster bootstrap: Flux)",
         notes=f"Provider-enforced expiry {expires.isoformat()} ({days_left} days from now)",
+        name=s.metadata.name,
+        namespace=s.metadata.namespace,
+        kind=Kind.EXPIRY,
     )
 
 
@@ -153,6 +159,8 @@ def read_findings(cfg: SecretAgeConfig) -> list[Finding]:
                     "and re-apply"
                 ),
                 notes="Annotation = 'unknown' (initial seed). Track rotation history forward from next rotation.",
+                name=s.metadata.name,
+                namespace=s.metadata.namespace,
             ))
             continue
 
@@ -186,6 +194,8 @@ def read_findings(cfg: SecretAgeConfig) -> list[Finding]:
                 f"{s.metadata.name} {ANNOTATION_KEY}=<YYYY-MM-DD>  # at least record next rotation"
             ),
             notes=f"Source: {'annotation' if annotated else 'creationTimestamp (unreliable)'}",
+            name=s.metadata.name,
+            namespace=s.metadata.namespace,
         ))
 
     return findings

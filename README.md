@@ -179,6 +179,9 @@ Kubernetes Secrets.
 | `ENABLE_OCI_READER` / `ENABLE_K8S_READER` / `ENABLE_LAYER1_READER` | No | `true` | Turn individual readers off |
 | `ENABLE_VAULT_READER` | No | `false` | Turn the OCI Vault reader on |
 | `OTLP_TRACES_ENABLED` | No | `false` | Export spans over OTLP (the run, each reader and the report; documented on its telemetry page). Logs stay on stdout |
+| `OTLP_METRICS_ENABLED` | No | `false` | Export the per-secret rotation and expiry gauges over OTLP (see below). Only useful with `SECRET_AGE_REFRESH_SECONDS` > 0 |
+| `SECRET_AGE_REFRESH_SECONDS` | No | `0` | `0`: one pass, post the report, exit (the CronJob). `> 0`: stay up and re-read every source this often, keeping the gauges current (e.g. `3600`). Never posts the Discord report |
+| `ENABLE_DISCORD_REPORT` | No | `true` | Post the Discord report at the end of a one-shot run; `false` to skip it. Ignored when `SECRET_AGE_REFRESH_SECONDS` > 0 |
 
 ## Secret-age tracker
 
@@ -210,6 +213,21 @@ still report):
 - **Layer-1 ledger** (retired; `ENABLE_LAYER1_READER=false` in the deployment): a
   ConfigMap of `{tfvar_name: date}` for admin tfvars that never reach the cluster.
   Those credentials are now `rotation_<name>` Vault secrets, read by the Vault reader.
+
+**Metrics.** With `OTLP_METRICS_ENABLED=true` and `SECRET_AGE_REFRESH_SECONDS=3600` the tracker stays up and
+pushes gauges over OTLP, so age is computed in the alert rules (`time() - secret_last_rotated_timestamp_seconds`)
+instead of in the tracker. A one-shot run would push once, and Mimir drops a series about five minutes after its last
+sample, hence the long-lived mode.
+
+| Metric | Labels | Meaning |
+|--------|--------|---------|
+| `secret_last_rotated_timestamp_seconds` | `source`, `name`, `namespace` | Last rotation, epoch seconds (midnight UTC) |
+| `secret_expires_timestamp_seconds` | `source`, `name`, `namespace` | Provider-enforced expiry (`expires-at` annotation), for every annotated Secret |
+| `secret_rotation_unknown` | `source`, `name`, `namespace` | `1` for the `unknown` sentinel, which has no timestamp |
+
+`source` is the layer (`k8s-secret`, `oci-iam`, `vault`, `layer1-ledger`); `namespace` is empty except for Kubernetes
+Secrets, and `name` is the Secret's name or the finding's identifier. A secret that leaves a successful read stops being
+reported. A reader that fails keeps its secrets' last values, and says so through its `secret_age.reader` span (error status), so alert on those spans, not on a gauge, to catch a reader that is quietly failing.
 
 Findings are bucketed ROTATE / WARN / UNKNOWN / OK, oldest first, and posted to
 Discord as monospace tables plus a CSV. OCI IAM findings carry no rotation
