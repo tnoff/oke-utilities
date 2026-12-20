@@ -1,5 +1,6 @@
-"""The tracker's gauges: when each secret was last rotated (or will expire) and whether each
-reader is working.
+"""The tracker's gauges: when each secret was last rotated (or will expire).
+
+Whether a reader is working is not a gauge: its `secret_age.reader` span ends in error when it fails.
 
 Timestamps, not ages, so the value stays correct between runs and the thresholds live in the
 alert rules (`time() - secret_last_rotated_timestamp_seconds`). The gauges are observable: they
@@ -9,7 +10,6 @@ leaves the snapshot simply stops being reported.
 """
 
 import threading
-import time
 from datetime import datetime, time as dtime, timezone
 from typing import Optional
 
@@ -25,35 +25,24 @@ def _timestamp(f: Finding) -> float:
 
 
 class Snapshot:
-    """What the gauges report: each reader's last good findings and whether its last run worked.
+    """What the gauges report: each reader's last good findings.
 
-    A failing reader keeps its previous findings (its health gauge is what alerts), a
-    succeeding one replaces them. Written by the refresh loop, read by the SDK's export thread.
+    A succeeding reader replaces its findings; a failing one is never recorded, so it keeps the
+    previous ones (its error span is what alerts). Written by the refresh loop, read by the SDK's
+    export thread.
     """
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._findings: dict[str, list[Finding]] = {}
-        self._up: dict[str, bool] = {}
-        self._last_success: dict[str, float] = {}
 
-    def record_success(self, reader: str, findings: list[Finding], now: Optional[float] = None) -> None:
+    def record_success(self, reader: str, findings: list[Finding]) -> None:
         with self._lock:
             self._findings[reader] = list(findings)
-            self._up[reader] = True
-            self._last_success[reader] = time.time() if now is None else now
-
-    def record_failure(self, reader: str) -> None:
-        with self._lock:
-            self._up[reader] = False
 
     def findings(self) -> list[Finding]:
         with self._lock:
             return [f for found in self._findings.values() for f in found]
-
-    def health(self) -> tuple[dict[str, bool], dict[str, float]]:
-        with self._lock:
-            return dict(self._up), dict(self._last_success)
 
 
 def _labels(f: Finding) -> dict[str, str]:
@@ -98,14 +87,6 @@ def create_metrics(meter_provider: Optional[MeterProvider], snapshot: Snapshot) 
                 seen[tuple(sorted(labels.items()))] = Observation(1, labels)
         return list(seen.values())
 
-    def reader_up(_options: CallbackOptions):
-        up, _ = snapshot.health()
-        return [Observation(1 if ok else 0, {"reader": name}) for name, ok in up.items()]
-
-    def reader_last_success(_options: CallbackOptions):
-        _, last = snapshot.health()
-        return [Observation(ts, {"reader": name}) for name, ts in last.items()]
-
     meter.create_observable_gauge(
         "secret_last_rotated_timestamp_seconds", callbacks=[rotated], unit="s",
         description="When the secret was last rotated (epoch seconds, midnight UTC); age is time() minus this",
@@ -117,13 +98,5 @@ def create_metrics(meter_provider: Optional[MeterProvider], snapshot: Snapshot) 
     meter.create_observable_gauge(
         "secret_rotation_unknown", callbacks=[unknown], unit="1",
         description="1 for a secret whose rotation date is the 'unknown' sentinel, so it has no timestamp series",
-    )
-    meter.create_observable_gauge(
-        "secret_reader_up", callbacks=[reader_up], unit="1",
-        description="1 if the reader's last read succeeded, 0 if it failed (its secrets then keep their last good values)",
-    )
-    meter.create_observable_gauge(
-        "secret_reader_last_success_timestamp_seconds", callbacks=[reader_last_success], unit="s",
-        description="When the reader last read successfully, epoch seconds",
     )
     return True

@@ -53,8 +53,7 @@ class SecretAgeConfig:
     # Spans over OTLP (OTLP_TRACES_ENABLED); off by default, spans are no-ops without it. Logs go to stdout only.
     otlp_traces_enabled: bool = False
 
-    # Gauges over OTLP (OTLP_METRICS_ENABLED): rotation and expiry timestamps per secret and the
-    # health of each reader. Mimir drops a series about five minutes after its last sample, so
+    # Gauges over OTLP (OTLP_METRICS_ENABLED): rotation and expiry timestamps per secret. Mimir drops a series about five minutes after its last sample, so
     # this is only useful together with refresh_seconds > 0. Off by default.
     otlp_metrics_enabled: bool = False
     # Never read from the environment: logs stay on stdout. Present because core's setup_telemetry

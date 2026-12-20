@@ -42,29 +42,6 @@ metrics:
         - vault
     type: gauge
     unit: s
-  secret_reader_last_success_timestamp_seconds:
-    description: When the reader last read successfully, epoch seconds
-    labels:
-      reader:
-        values:
-        - k8s
-        - layer1
-        - oci
-        - vault
-    type: gauge
-    unit: s
-  secret_reader_up:
-    description: 1 if the reader's last read succeeded, 0 if it failed (its secrets
-      then keep their last good values)
-    labels:
-      reader:
-        values:
-        - k8s
-        - layer1
-        - oci
-        - vault
-    type: gauge
-    unit: '1'
   secret_rotation_unknown:
     description: 1 for a secret whose rotation date is the 'unknown' sentinel, so
       it has no timestamp series
@@ -111,8 +88,8 @@ spans:
         unbounded: a count for one run; span attribute only, never a metric label
       readers_failed:
         unbounded: a count for one run; span attribute only, never a metric label
-    description: 'One tracker pass (the Job, or one refresh of the exporter): every enabled
-      reader, the aggregation and, in a one-shot run, the Discord report. `findings`
-      and `actionable` are the report totals; error status when any reader failed,
-      though the pass still completes'
+    description: 'One tracker pass (the Job, or one refresh of the exporter): every
+      enabled reader, the aggregation and, in a one-shot run, the Discord report.
+      `findings` and `actionable` are the report totals; error status when any reader
+      failed, though the pass still completes'
     kind: internal

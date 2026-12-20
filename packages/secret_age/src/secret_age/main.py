@@ -42,8 +42,8 @@ def read_all(cfg: SecretAgeConfig, snapshot: Snapshot | None = None) -> tuple[li
     """Run every enabled reader and return (findings, readers that failed).
 
     Each reader is its own CLIENT span (`reader`, `findings`), and one failing never blocks the others: its
-    span ends in error and the run goes on without its findings. With a `snapshot`, each reader's outcome is
-    recorded there too, for the gauges.
+    span ends in error and the run goes on without its findings. With a `snapshot`, each successful reader's
+    findings are recorded there for the gauges; a failed one leaves its previous findings in place.
     """
     findings: list[Finding] = []
     failed = 0
@@ -61,8 +61,6 @@ def read_all(cfg: SecretAgeConfig, snapshot: Snapshot | None = None) -> tuple[li
                 span.record_exception(exc)
                 span.set_status(Status(StatusCode.ERROR, f"{name} reader failed"))
                 failed += 1
-                if snapshot:
-                    snapshot.record_failure(name)
                 continue
             span.set_attribute("findings", len(found))
             findings.extend(found)
@@ -95,7 +93,7 @@ def run_forever(cfg: SecretAgeConfig, snapshot: Snapshot, stop: threading.Event)
             run_cycle(cfg, snapshot, send_discord_report=False)
         except Exception:  # pylint: disable=broad-except
             # The readers are already isolated; this is the aggregation or a span. Stay up: the gauges
-            # keep their last values and the reader_up/last_success gauges say how stale they are.
+            # keep their last values and the reader spans say which reader is failing.
             logger.exception("Refresh failed — will retry in %ds", cfg.refresh_seconds)
         stop.wait(cfg.refresh_seconds)
 

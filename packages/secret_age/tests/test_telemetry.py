@@ -72,18 +72,15 @@ def test_two_findings_with_the_same_labels_report_the_oldest():
     assert value == ts(date(2026, 1, 1))
 
 
-def test_reader_health_gauges_and_a_failed_reader_keeps_its_last_findings():
+def test_a_reader_that_did_not_report_this_cycle_keeps_its_last_findings():
     snap = Snapshot()
-    snap.record_success("k8s", [finding("kept")], now=1000.0)
-    snap.record_success("vault", [], now=1000.0)
-    snap.record_failure("k8s")
+    snap.record_success("k8s", [finding("kept")])
+    snap.record_success("vault", [finding("vaulted", layer=Layer.VAULT)])
+    snap.record_success("vault", [])  # vault now reads fine and lists nothing; k8s did not run again
 
-    got = collect(snap)
+    names = [labels["name"] for labels, _ in collect(snap)["secret_last_rotated_timestamp_seconds"]]
 
-    assert sorted(got["secret_reader_up"], key=lambda o: o[0]["reader"]) == [({"reader": "k8s"}, 0), ({"reader": "vault"}, 1)]
-    assert sorted(got["secret_reader_last_success_timestamp_seconds"], key=lambda o: o[0]["reader"]) == [
-        ({"reader": "k8s"}, 1000.0), ({"reader": "vault"}, 1000.0)]
-    assert [labels["name"] for labels, _ in got["secret_last_rotated_timestamp_seconds"]] == ["kept"]
+    assert names == ["kept"]
 
 
 def test_a_secret_gone_from_a_successful_read_stops_being_reported():
@@ -101,7 +98,6 @@ def test_the_real_gauges_for_the_contract(otel_meter_provider):
         finding("rotated"), finding("expiring", kind=Kind.EXPIRY),
         finding("seed", last=None, severity=Severity.UNKNOWN),
     ])
-    snap.record_failure("oci")
     create_metrics(otel_meter_provider, snap)
     otel_meter_provider.force_flush()
 
