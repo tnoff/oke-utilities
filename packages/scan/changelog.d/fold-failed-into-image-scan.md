@@ -1,1 +1,0 @@
-Folded the `image_scan_failed` gauge into `image_scan`: a failed scan is now `image_scan{image, severity="failed"}` (1 failed, 0 scanned fine), next to `critical` and `high`. One metric name fewer. `image_scan_failed` is no longer emitted, so anything reading it must move to `image_scan{severity="failed"}`, and a query over all of `image_scan` now needs a `severity` matcher.
