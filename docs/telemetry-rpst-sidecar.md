@@ -1,6 +1,6 @@
 # Telemetry
 
-_Written by hand: the sidecar is Go, so the otel-contract plugin does not observe it. Edit `telemetry.yaml` (`packages/rpst_sidecar/`); `go test` keeps the span and logger names in step with the code._
+_Written by hand: the sidecar is Go, so the otel-contract plugin does not observe it. Edit `telemetry.yaml` (`packages/rpst_sidecar/`); `go test` keeps the span and logger names in step with the code. With `OTLP_LOGS_ENABLED=true` the logs below are also exported over OTLP (body = the message alone, severity INFO, WARN or ERROR, scope = the logger name)._
 
 ## Metrics
 

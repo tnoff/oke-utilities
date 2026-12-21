@@ -262,7 +262,7 @@ func TestAuditLine(t *testing.T) {
 func TestAuditLineWithUnreadableTokens(t *testing.T) {
 	logs := captureLog(t)
 	sidecar, _, _ := newTestSidecar(t)
-	sidecar.audit(map[string]any{}, map[string]any{})
+	sidecar.audit(nil, map[string]any{}, map[string]any{})
 	for _, want := range []string{"jti=unknown", "sub=unknown", "issued=unknown", "expires=unknown", "lifetime_minutes=unknown"} {
 		if !strings.Contains(logs.String(), want) {
 			t.Errorf("missing %q", want)
