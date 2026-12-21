@@ -30,8 +30,9 @@ def service_error(status):
 
 def passed(cfg, hosted, spans):
     """One pass under a root span, as main makes it; returns (exit code, the root span)."""
-    with TRACER.start_as_current_span("jwks_publisher.run"):
+    with TRACER.start_as_current_span("jwks_publisher.run") as root:
         code = main_module.run(cfg, hosted)
+        root.set_status(StatusCode.OK if code == 0 else StatusCode.ERROR)  # main ends its root with a status too
     return code, one(spans, "jwks_publisher.run")
 
 
