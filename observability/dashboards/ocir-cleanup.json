@@ -118,7 +118,7 @@
       "gridPos": {
         "x": 6,
         "y": 0,
-        "w": 4,
+        "w": 6,
         "h": 6
       },
       "fieldConfig": {
@@ -169,126 +169,6 @@
       "id": 2
     },
     {
-      "type": "stat",
-      "title": "Error spans in range",
-      "description": "Spans of any name that ended in error in the selected range.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mimir"
-      },
-      "gridPos": {
-        "x": 10,
-        "y": 0,
-        "w": 4,
-        "h": 6
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          },
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "area",
-        "textMode": "auto",
-        "justifyMode": "auto"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "mimir"
-          },
-          "editorMode": "code",
-          "range": true,
-          "expr": "sum(increase(traces_span_metrics_calls{service_name=\"ocir-cleanup-cronjob\", status_code=\"STATUS_CODE_ERROR\"}[$__range])) or vector(0)",
-          "legendFormat": "errors"
-        }
-      ],
-      "id": 3
-    },
-    {
-      "type": "timeseries",
-      "title": "Runs by outcome",
-      "description": "ocir_cleanup.run spans per 30 minutes by status.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mimir"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 6,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "custom": {
-            "drawStyle": "bars",
-            "lineWidth": 1,
-            "fillOpacity": 60,
-            "showPoints": "auto",
-            "spanNulls": false,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "mimir"
-          },
-          "editorMode": "code",
-          "range": true,
-          "expr": "sum by (status_code) (increase(traces_span_metrics_calls{service_name=\"ocir-cleanup-cronjob\", span_name=\"ocir_cleanup.run\"}[30m]))",
-          "legendFormat": "{{status_code}}"
-        }
-      ],
-      "id": 4
-    },
-    {
       "type": "table",
       "title": "Recent runs and their duration",
       "description": "Recent ocir_cleanup.run traces with their duration (Tempo). Runs take minutes, longer than the span-metric duration buckets (15 s) can show, so duration comes from traces here.",
@@ -297,9 +177,9 @@
         "uid": "tempo"
       },
       "gridPos": {
-        "x": 12,
+        "x": 0,
         "y": 6,
-        "w": 12,
+        "w": 24,
         "h": 8
       },
       "fieldConfig": {
@@ -320,7 +200,7 @@
           "tableType": "traces"
         }
       ],
-      "id": 5
+      "id": 3
     },
     {
       "type": "table",
@@ -333,8 +213,8 @@
       "gridPos": {
         "x": 0,
         "y": 14,
-        "w": 24,
-        "h": 8
+        "w": 12,
+        "h": 9
       },
       "fieldConfig": {
         "defaults": {},
@@ -354,7 +234,7 @@
           "tableType": "traces"
         }
       ],
-      "id": 6
+      "id": 4
     },
     {
       "type": "logs",
@@ -365,9 +245,9 @@
         "uid": "P8E80F9AEF21F6940"
       },
       "gridPos": {
-        "x": 0,
-        "y": 22,
-        "w": 24,
+        "x": 12,
+        "y": 14,
+        "w": 12,
         "h": 9
       },
       "options": {
@@ -386,7 +266,7 @@
           "queryType": "range"
         }
       ],
-      "id": 7
+      "id": 5
     }
   ]
 }
