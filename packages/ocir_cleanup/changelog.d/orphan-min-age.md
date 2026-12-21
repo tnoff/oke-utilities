@@ -1,0 +1,1 @@
+Orphaned platform manifests are only deleted once they are at least `ORPHAN_MIN_AGE_MINUTES` old (default 60); one with no creation time is kept. A multi-arch push uploads its platform manifests before the manifest list that references them, so a sweep in between could delete an image that was mid-push, which matters now that the sweep runs every 20 minutes.
