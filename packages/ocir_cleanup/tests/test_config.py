@@ -139,6 +139,15 @@ class TestCleanupConfig:
         assert config.cleanup_protect_tags_regex == r"^\d+\.\d+$"
         assert config.cleanup_group_by_regex == r"^(\d+\.\d+)"
 
+    def test_orphan_min_age_defaults_to_an_hour_and_is_configurable(self, monkeypatch):
+        """ORPHAN_MIN_AGE_MINUTES defaults to 60; zero is allowed, a negative value is not."""
+        assert CleanupConfig.from_env().orphan_min_age_minutes == 60
+        monkeypatch.setenv("ORPHAN_MIN_AGE_MINUTES", "0")
+        assert CleanupConfig.from_env().orphan_min_age_minutes == 0
+        monkeypatch.setenv("ORPHAN_MIN_AGE_MINUTES", "-1")
+        with pytest.raises(ValueError, match="ORPHAN_MIN_AGE_MINUTES"):
+            CleanupConfig.from_env()
+
     def test_ocir_compartment_ids_parsed_and_default_empty(self, monkeypatch):
         """OCIR_COMPARTMENT_IDS is a comma list; unset means search every compartment."""
         assert CleanupConfig.from_env().ocir_compartment_ids == []

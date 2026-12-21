@@ -7,7 +7,7 @@ from collections import defaultdict
 from logging import getLogger
 from typing import Optional
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 import requests
 import oci
@@ -677,8 +677,16 @@ class RegistryClient:
                 continue
 
             # Orphans are platform manifests whose digest is not referenced by any normal tag
-            orphans = [im for im in platform_manifests
-                       if im.digest and im.digest not in referenced_digests]
+            candidates = [im for im in platform_manifests
+                          if im.digest and im.digest not in referenced_digests]
+            # Leave the young ones: a push in flight has its platform manifests up before its manifest list.
+            # With no creation time we cannot tell, and keeping a manifest costs nothing, so it stays too.
+            cutoff = datetime.now(timezone.utc) - timedelta(minutes=self.cfg.orphan_min_age_minutes)
+            orphans = [im for im in candidates if im.created_at and im.created_at <= cutoff]
+            if len(orphans) != len(candidates):
+                logger.info(f'Skipping {len(candidates) - len(orphans)} unreferenced platform manifests in '
+                            f'{image.repo_name} younger than {self.cfg.orphan_min_age_minutes} minutes '
+                            f'(or with no creation time): they may belong to a push in progress')
 
             if orphans:
                 logger.info(f'Found {len(orphans)} orphaned manifests in {image.repo_name} '
