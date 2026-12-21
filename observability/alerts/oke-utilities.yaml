@@ -22,7 +22,7 @@ spec:
     # (tnoff/terraform#191). The publisher REPLACES the hosted file with the live set, so this fires once after something
     # changed the file and once per legitimate signing-key rotation. A change that was not a rotation is the one thing
     # worth investigating. Matches both "differs from the cluster's" and "is not a valid key set".
-    - uid: oke-utilities-jwks-hosted-key-set-changed
+    - uid: oke-utilities-jwks-key-set-changed
       title: JWKS Hosted Key Set Changed
       condition: C
       for: 0s

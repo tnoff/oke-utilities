@@ -325,7 +325,7 @@ Grafana dashboards and the log-based alert rules for jwks-publisher, audit-watch
 - A query on span metrics must name a span some `telemetry.yaml` declares (`observability-lint check .`, run in CI). Span metrics' `service_name` is the manifest's `service`, which for ocir_cleanup is `ocir-cleanup-cronjob`.
 - Span-metric duration buckets stop at 15 s: a run longer than that (ocir-cleanup takes minutes) reads as 15 s, so its dashboard takes durations from Tempo.
 - The rpst sidecar's dashboard has no span panels because tracing is off (`OTLP_TRACES_ENABLED`); add them when it is turned on.
-- Alert rule uids are `oke-utilities-<name>`. Do not reuse the old uids that are tombstoned in docker-apps' `rules.yaml`.
+- Alert rule uids are `oke-utilities-<name>` and at most 40 bytes (the CRD rejects longer ones; Flux's dry-run is the first place that shows it). Do not reuse the old uids that are tombstoned in docker-apps' `rules.yaml`.
 - New dashboards default to no auto-refresh.
 
 ### Adding a new metric
