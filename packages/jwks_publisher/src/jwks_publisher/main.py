@@ -13,7 +13,7 @@ from typing import Optional
 import oci
 from opentelemetry import trace
 from opentelemetry.trace import SpanKind, Status, StatusCode
-from oke_scanner_core.telemetry import setup_tracing, shutdown_telemetry
+from oke_scanner_core.telemetry import setup_telemetry, setup_tracing, shutdown_telemetry
 
 from .config import JwksPublisherConfig
 from .hosted import HostedJwks
@@ -108,6 +108,7 @@ def main() -> int:
     )
     logger.info("Initializing JWKS publisher")
     cfg = JwksPublisherConfig.from_env()
+    _, logger_provider = setup_telemetry(cfg)
     tracer_provider = setup_tracing(cfg)
     try:
         # A cron Job, not a request or a message: an INTERNAL root; any outcome that is not a current or
@@ -118,7 +119,7 @@ def main() -> int:
                 span.set_status(Status(StatusCode.ERROR, "the hosted key set is not known to be current"))
             return code
     finally:
-        shutdown_telemetry(None, None, logger, tracer_provider)
+        shutdown_telemetry(None, logger_provider, logger, tracer_provider)
 
 
 if __name__ == "__main__":  # pragma: no cover

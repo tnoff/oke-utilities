@@ -32,8 +32,12 @@ class JwksPublisherConfig:
     # Log what would change but write nothing.
     dry_run: bool = False
 
-    # Spans over OTLP (OTLP_TRACES_ENABLED); off by default, spans are no-ops without it. Logs go to stdout only.
+    # Logs and spans over OTLP (OTLP_LOGS_ENABLED, OTLP_TRACES_ENABLED), both off by default: spans are no-ops without
+    # the flag, and the logs always also go to stdout, so `kubectl logs` works with or without a collector.
+    otlp_logs_enabled: bool = False
     otlp_traces_enabled: bool = False
+    # Never read from the environment: no metrics are sent. Present because core's setup_telemetry reads it.
+    otlp_metrics_enabled: bool = False
 
     @classmethod
     def from_env(cls) -> "JwksPublisherConfig":
@@ -46,5 +50,6 @@ class JwksPublisherConfig:
             oci_profile=os.getenv("OCI_PROFILE", "DEFAULT"),
             request_timeout=int(os.getenv("REQUEST_TIMEOUT", "15")),
             dry_run=os.getenv("DRY_RUN", "false").lower() == "true",
+            otlp_logs_enabled=os.getenv("OTLP_LOGS_ENABLED", "false").lower() == "true",
             otlp_traces_enabled=os.getenv("OTLP_TRACES_ENABLED", "false").lower() == "true",
         )

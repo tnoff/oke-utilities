@@ -122,3 +122,16 @@ def test_main_wires_config_to_run(mocker):
     mocker.patch("jwks_publisher.main.logging.basicConfig")
     assert main_module.main() == 0
     run.assert_called_once()
+
+
+def test_main_sets_up_otlp_logs_and_flushes_them(mocker):
+    mocker.patch("jwks_publisher.main.logging.basicConfig")
+    mocker.patch("jwks_publisher.main.run", return_value=0)
+    logger_provider = mocker.Mock()
+    setup = mocker.patch("jwks_publisher.main.setup_telemetry", return_value=(None, logger_provider))
+
+    assert main_module.main() == 0
+
+    assert setup.call_args.args[0].otlp_metrics_enabled is False
+    logger_provider.force_flush.assert_called_once()
+    logger_provider.shutdown.assert_called_once()

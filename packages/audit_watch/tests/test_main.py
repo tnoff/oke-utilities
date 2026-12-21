@@ -304,3 +304,14 @@ def test_without_a_configured_network_nothing_is_excused(cfg, caplog):
     with caplog.at_level(logging.INFO):
         run(cfg, {"c1": [event("LaunchInstance", ip="10.240.8.76", action="POST")]})
     assert "audit-watch UNEXPECTED_WRITE event=LaunchInstance" in caplog.text
+
+
+def test_main_sets_up_otlp_logs_and_flushes_them(monkeypatch):
+    monkeypatch.delenv("WINDOW_MINUTES", raising=False)
+    logger_provider = mock.Mock()
+    with mock.patch.object(m, "setup_telemetry", return_value=(None, logger_provider)) as setup, \
+            mock.patch.object(m, "watch", return_value=0):
+        assert m.main([]) == 0
+    assert setup.call_args.args[0].otlp_metrics_enabled is False
+    logger_provider.force_flush.assert_called_once()
+    logger_provider.shutdown.assert_called_once()

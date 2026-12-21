@@ -54,3 +54,17 @@ def test_traces_are_off_by_default_and_enabled_by_env(monkeypatch):
     monkeypatch.setenv("OTLP_TRACES_ENABLED", "true")
 
     assert WatchConfig.from_env().otlp_traces_enabled is True
+
+
+def test_logs_are_off_by_default_and_enabled_by_env(monkeypatch):
+    monkeypatch.delenv("OTLP_LOGS_ENABLED", raising=False)
+    assert WatchConfig.from_env().otlp_logs_enabled is False
+
+    monkeypatch.setenv("OTLP_LOGS_ENABLED", "true")
+
+    assert WatchConfig.from_env().otlp_logs_enabled is True
+
+
+def test_metrics_are_never_read_from_the_environment(monkeypatch):
+    monkeypatch.setenv("OTLP_METRICS_ENABLED", "true")
+    assert WatchConfig.from_env().otlp_metrics_enabled is False

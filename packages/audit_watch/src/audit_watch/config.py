@@ -32,8 +32,12 @@ class WatchConfig:
     # succeeds. Empty means nothing is excused: the same calls from anywhere else are always reported.
     oke_service_networks: tuple = ()
 
-    # Spans over OTLP (OTLP_TRACES_ENABLED); off by default, spans are no-ops without it. Logs go to stdout only.
+    # Logs and spans over OTLP (OTLP_LOGS_ENABLED, OTLP_TRACES_ENABLED), both off by default: spans are no-ops without
+    # the flag, and the logs always also go to stdout, so `kubectl logs` works with or without a collector.
+    otlp_logs_enabled: bool = False
     otlp_traces_enabled: bool = False
+    # Never read from the environment: no metrics are sent. Present because core's setup_telemetry reads it.
+    otlp_metrics_enabled: bool = False
 
     @classmethod
     def from_env(cls) -> "WatchConfig":
@@ -57,5 +61,6 @@ class WatchConfig:
             lag_minutes=lag,
             known_writes=frozenset(n.strip() for n in names.split(",") if n.strip()),
             oke_service_networks=networks,
+            otlp_logs_enabled=os.getenv("OTLP_LOGS_ENABLED", "false").lower() == "true",
             otlp_traces_enabled=os.getenv("OTLP_TRACES_ENABLED", "false").lower() == "true",
         )
