@@ -47,7 +47,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 6,
+        "w": 8,
         "h": 6
       },
       "fieldConfig": {
@@ -108,9 +108,9 @@
         "uid": "P8E80F9AEF21F6940"
       },
       "gridPos": {
-        "x": 6,
+        "x": 8,
         "y": 0,
-        "w": 6,
+        "w": 8,
         "h": 6
       },
       "fieldConfig": {
@@ -167,9 +167,9 @@
         "uid": "P8E80F9AEF21F6940"
       },
       "gridPos": {
-        "x": 12,
+        "x": 16,
         "y": 0,
-        "w": 6,
+        "w": 8,
         "h": 6
       },
       "fieldConfig": {
