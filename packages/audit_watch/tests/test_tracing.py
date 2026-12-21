@@ -27,8 +27,10 @@ def named(spans, name):
 
 def traced_run(cfg, by_compartment, comps=("c1",), identity=None, audit=None):
     """One pass under a root span, as main makes it."""
-    with m.TRACER.start_as_current_span("audit_watch.run"):
-        return m.run(cfg, audit or FakeAudit(by_compartment), identity or FakeIdentity(comps), TENANCY, now=NOW)
+    with m.TRACER.start_as_current_span("audit_watch.run") as root:
+        code = m.run(cfg, audit or FakeAudit(by_compartment), identity or FakeIdentity(comps), TENANCY, now=NOW)
+        root.set_status(StatusCode.OK if code == 0 else StatusCode.ERROR)  # main ends its root with a status too
+        return code
 
 
 def test_the_run_carries_its_totals_and_each_compartment_is_a_listing(cfg, spans):
