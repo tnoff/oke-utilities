@@ -5,6 +5,12 @@ All notable changes to `ocir-cleanup` (`packages/ocir_cleanup`) are documented i
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-12-21
+
+### Changed
+
+- Orphaned platform manifests are only deleted once they are at least `ORPHAN_MIN_AGE_MINUTES` old (default 60); one with no creation time is kept. A multi-arch push uploads its platform manifests before the manifest list that references them, so a sweep in between could delete an image that was mid-push, which matters now that the sweep runs every 20 minutes.
+
 ## [0.2.1] - 2026-12-21
 
 ### Changed
