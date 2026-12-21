@@ -1,5 +1,5 @@
-# The three log-based rules of the apps in this repo, moved from tnoff/docker-apps (monitoring/grafana/rules.yaml).
-# They match log lines (the apps ship them over OTLP), selected by service_name, which replaces the old namespace
+# The alert rules of the apps in this repo, moved from tnoff/docker-apps (monitoring/grafana/rules.yaml) except the
+# span-success-rate ones, which are new. The log-based rules match log lines (the apps ship them over OTLP), selected by service_name, which replaces the old namespace
 # selector and the raw stdout stream. The *-stale rules stay in docker-apps: they read kube-state metrics.
 #
 # The uids are new on purpose (<repo>-<name>), not the old jwks-hosted-key-set-changed / rpst-exchange-failing /
@@ -558,6 +558,138 @@ spec:
               sum(increase(traces_span_metrics_calls{service_name="secret-age-exporter",
               status_code!="STATUS_CODE_ERROR"}[30m])) /
               sum(increase(traces_span_metrics_calls{service_name="secret-age-exporter"}[30m]))
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: lt, params: [0.99]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query
+    # Span success rate of the JWKS Publisher CronJob, from the collector's span metrics. The jobs run every 10 minutes (about 9 spans in 30 minutes), and span metrics
+    # expire 30 minutes after the last span, so the window is 30m. 0.99 and not the 0.95 of a continuous service: with
+    # so few spans one failed span is 2 to 10 percent of the window, and a single failed step is worth knowing about.
+    # The alert stays up until the failed run leaves the window. No spans at all is the *-stale rule's job (docker-apps).
+    - uid: oke-utilities-jwks-span-success
+      title: JWKS Publisher Span Success Rate Low
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      annotations:
+        summary: JWKS Publisher spans are failing
+        description: >-
+          Fewer than 99% of JWKS Publisher's spans ended without error over the last 30 minutes. The publisher's spans include a failed read, live fetch or write. While runs fail the hosted key set is not being kept in step with the cluster's. Check the Error Spans and Warnings and errors panels on the JWKS Publisher dashboard, or in Tempo: {resource.service.name="jwks-publisher" && status=error}. A stopped CronJob is JWKS Publisher Stale's job.
+      data:
+        - refId: A
+          datasourceUid: mimir
+          relativeTimeRange: {from: 1800, to: 0}
+          model:
+            refId: A
+            datasource: {type: prometheus, uid: mimir}
+            editorMode: code
+            instant: true
+            range: false
+            expr: >-
+              sum(increase(traces_span_metrics_calls{service_name="jwks-publisher",
+              status_code!="STATUS_CODE_ERROR"}[30m])) /
+              sum(increase(traces_span_metrics_calls{service_name="jwks-publisher"}[30m]))
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: lt, params: [0.99]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query
+    # Span success rate of the Audit Watch CronJob, from the collector's span metrics. The jobs run every 10 minutes (about 40 spans in 30 minutes), and span metrics
+    # expire 30 minutes after the last span, so the window is 30m. 0.99 and not the 0.95 of a continuous service: with
+    # so few spans one failed span is 2 to 10 percent of the window, and a single failed step is worth knowing about.
+    # The alert stays up until the failed run leaves the window. No spans at all is the *-stale rule's job (docker-apps).
+    - uid: oke-utilities-audit-watch-span-success
+      title: Audit Watch Span Success Rate Low
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      annotations:
+        summary: Audit Watch spans are failing
+        description: >-
+          Fewer than 99% of Audit Watch's spans ended without error over the last 30 minutes. An audit-watch span ended in error: listing the audit log, listing compartments or looking up the control-plane. While it fails, refused calls and unexpected writes by resource principals go unseen (Audit Watch Flagged cannot fire). Check the Error Spans and Warnings and errors panels on the Audit Watch dashboard, or in Tempo: {resource.service.name="audit-watch" && status=error}. A stopped CronJob is Audit Watch Stale's job.
+      data:
+        - refId: A
+          datasourceUid: mimir
+          relativeTimeRange: {from: 1800, to: 0}
+          model:
+            refId: A
+            datasource: {type: prometheus, uid: mimir}
+            editorMode: code
+            instant: true
+            range: false
+            expr: >-
+              sum(increase(traces_span_metrics_calls{service_name="audit-watch",
+              status_code!="STATUS_CODE_ERROR"}[30m])) /
+              sum(increase(traces_span_metrics_calls{service_name="audit-watch"}[30m]))
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: lt, params: [0.99]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query
+    # Span success rate of the OCIR Cleanup CronJob, from the collector's span metrics. The jobs run every 20 minutes (about 17 spans in 30 minutes), and span metrics
+    # expire 30 minutes after the last span, so the window is 30m. 0.99 and not the 0.95 of a continuous service: with
+    # so few spans one failed span is 2 to 10 percent of the window, and a single failed step is worth knowing about.
+    # The alert stays up until the failed run leaves the window. No spans at all is the *-stale rule's job (docker-apps).
+    - uid: oke-utilities-ocir-span-success
+      title: OCIR Cleanup Span Success Rate Low
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      annotations:
+        summary: OCIR Cleanup spans are failing
+        description: >-
+          Fewer than 99% of OCIR Cleanup's spans ended without error over the last 30 minutes. An ocir-cleanup span ended in error: discovering what the cluster runs, the orphan scan, the recommendation or a delete. Check the Error Spans and Warnings and errors panels on the OCIR Cleanup dashboard, or in Tempo: {resource.service.name="ocir-cleanup-cronjob" && status=error}. A stopped CronJob is OCIR Cleanup Stale's job.
+      data:
+        - refId: A
+          datasourceUid: mimir
+          relativeTimeRange: {from: 1800, to: 0}
+          model:
+            refId: A
+            datasource: {type: prometheus, uid: mimir}
+            editorMode: code
+            instant: true
+            range: false
+            expr: >-
+              sum(increase(traces_span_metrics_calls{service_name="ocir-cleanup-cronjob",
+              status_code!="STATUS_CODE_ERROR"}[30m])) /
+              sum(increase(traces_span_metrics_calls{service_name="ocir-cleanup-cronjob"}[30m]))
         - refId: C
           datasourceUid: __expr__
           relativeTimeRange: {from: 0, to: 0}
