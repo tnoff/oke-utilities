@@ -1,4 +1,4 @@
-"""Tests for the scan-specific telemetry module (the image_scan gauges).
+"""Tests for the scan-specific telemetry module (the image_scan gauge).
 
 setup_telemetry/shutdown_telemetry are oke_scanner_core.telemetry's own
 and are tested there.
@@ -37,7 +37,7 @@ class TestCreateMetrics:
         create_metrics(mock_meter_provider)
 
         names = [call.args[0] for call in mock_meter.create_gauge.call_args_list]
-        assert names == ["image_scan", "image_scan_failed"]
+        assert names == ["image_scan"]
 
     def test_create_metrics_returns_none_when_meter_provider_none(self):
         """create_metrics returns None when meter_provider is None (metrics disabled)."""

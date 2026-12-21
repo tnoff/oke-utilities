@@ -434,10 +434,12 @@ class TestSendScanMetrics:
         metrics = Mock()
         send_scan_metrics(metrics, complete)
 
-        assert metrics.scan_total.set.call_count == 2
         call_args = [call.args for call in metrics.scan_total.set.call_args_list]
         assert (2, {'image': 'ns/app', 'severity': 'critical'}) in call_args
         assert (3, {'image': 'ns/app', 'severity': 'high'}) in call_args
+        # The scan itself succeeded, so its failed series is 0 (see the failed-scan tests below)
+        assert (0, {'image': 'ns/app', 'severity': 'failed'}) in call_args
+        assert len(call_args) == 3
 
     def test_failed_scan_sets_failed_gauge_per_image(self):
         """A failed image reads 1 and a successful one reads 0, so a clean run is zero, not absent."""
@@ -450,9 +452,10 @@ class TestSendScanMetrics:
         metrics = Mock()
         send_scan_metrics(metrics, complete)
 
-        failed_calls = [call.args for call in metrics.scan_failed.set.call_args_list]
-        assert (0, {'image': 'ns/good'}) in failed_calls
-        assert (1, {'image': 'ns/bad'}) in failed_calls
+        failed_calls = [call.args for call in metrics.scan_total.set.call_args_list
+                        if call.args[1]['severity'] == 'failed']
+        assert (0, {'image': 'ns/good', 'severity': 'failed'}) in failed_calls
+        assert (1, {'image': 'ns/bad', 'severity': 'failed'}) in failed_calls
         assert len(failed_calls) == 2
 
     def test_clean_run_leaves_failed_gauge_at_zero(self):
@@ -463,7 +466,9 @@ class TestSendScanMetrics:
         metrics = Mock()
         send_scan_metrics(metrics, complete)
 
-        metrics.scan_failed.set.assert_called_once_with(0, {'image': 'ns/app'})
+        failed_calls = [call.args for call in metrics.scan_total.set.call_args_list
+                        if call.args[1]['severity'] == 'failed']
+        assert failed_calls == [(0, {'image': 'ns/app', 'severity': 'failed'})]
 
     def test_failed_tag_wins_over_successful_tag_of_same_repo(self):
         complete = CompleteScanResult()
@@ -475,4 +480,4 @@ class TestSendScanMetrics:
         metrics = Mock()
         send_scan_metrics(metrics, complete)
 
-        assert metrics.scan_failed.set.call_args_list[-1].args == (1, {'image': 'ns/app'})
+        assert metrics.scan_total.set.call_args_list[-1].args == (1, {'image': 'ns/app', 'severity': 'failed'})

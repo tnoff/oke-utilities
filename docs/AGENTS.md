@@ -54,7 +54,7 @@ oke-utilities/
 │   │   ├── pyproject.toml
 │   │   ├── src/scan/
 │   │   │   ├── main.py, __main__.py, config.py, scanner.py, discord_notifier.py
-│   │   │   └── telemetry.py  # the image_scan/image_scan_failed gauges only; setup/shutdown re-exported
+│   │   │   └── telemetry.py  # the image_scan gauge only; setup/shutdown re-exported
 │   │   │                     # from oke_scanner_core.telemetry, not defined here
 │   │   └── tests/
 │   ├── secret_age/       # secret-age-tracker: own package, own Dockerfile, own
@@ -111,12 +111,11 @@ logger = getLogger(__name__)
 ## Metrics
 
 Two gauges, defined in `telemetry.create_metrics()`:
-- `image_scan` — attributes `image` (string), `severity` (`critical` | `high`).
-- `image_scan_failed` — attribute `image` (string, the repo name); `1` if that image's scan failed this run, `0` if it succeeded, so a clean run reads zero rather than absent. An unparseable `SCAN_EXTRA_IMAGES` entry has no image to label and only shows up in the exit code.
+- `image_scan` — attributes `image` (string, the repo name), `severity` (`critical` | `high` | `failed`). `critical` and `high` are counts; `failed` is `1` if that image's scan failed this run and `0` if it succeeded, so a clean run reads zero rather than absent. `failed` is a status, not a count: never `sum(image_scan)` without a `severity` matcher. (It used to be a separate `image_scan_failed` gauge, folded in to cut a metric name.) An unparseable `SCAN_EXTRA_IMAGES` entry has no image to label and only shows up in the exit code.
 
 `create_metrics()` returns `None` when `meter_provider` is `None`. Always check before recording (`if self.metrics: ...`).
 
-These two gauges, and the loggers whose lines are shipped over OTLP, are documented in `packages/scan/telemetry.yaml` (rendered to [telemetry-scan.md](telemetry-scan.md)); `packages/ocir_cleanup/telemetry.yaml` does the same for cleanup, which has logs only. The `otel-contract` pytest plugin fails a run when what the tests emit differs from the manifest, so add a new metric, label value or logger there. To regenerate one, add `--telemetry-update` to that package's pytest line in `tox.ini`, fill in any `TODO` descriptions, and commit the manifest and the rendered page. Only core runs with `-p no:otel_contract`; every package that emits spans names its own manifest in `tox.ini`. A gauge only appears if a test drives it through the real `create_metrics()`, as `packages/scan/tests/test_telemetry_contract.py` does.
+This gauge, and the loggers whose lines are shipped over OTLP, are documented in `packages/scan/telemetry.yaml` (rendered to [telemetry-scan.md](telemetry-scan.md)); `packages/ocir_cleanup/telemetry.yaml` does the same for cleanup, which has logs only. The `otel-contract` pytest plugin fails a run when what the tests emit differs from the manifest, so add a new metric, label value or logger there. To regenerate one, add `--telemetry-update` to that package's pytest line in `tox.ini`, fill in any `TODO` descriptions, and commit the manifest and the rendered page. Only core runs with `-p no:otel_contract`; every package that emits spans names its own manifest in `tox.ini`. A gauge only appears if a test drives it through the real `create_metrics()`, as `packages/scan/tests/test_telemetry_contract.py` does.
 
 ## Traces
 
@@ -137,7 +136,7 @@ With `OTLP_TRACES_ENABLED=true` each Job is one trace; both roots are INTERNAL (
 Gated behind the `oke-scanner-core[telemetry]` extra (see File Structure above) -- don't add a new import here without checking it doesn't leak the OTel SDK into secret_age's dependency set.
 
 ### `packages/scan/src/scan/telemetry.py`
-Scan-only now: `create_metrics(meter_provider)` builds the `image_scan` and `image_scan_failed` gauges (returns `None` when its argument is `None`); `Metrics` is the dataclass wrapping it. Re-exports `setup_telemetry`/`shutdown_telemetry` from `oke_scanner_core.telemetry` so `main.py`'s existing `from .telemetry import ...` line didn't need to change.
+Scan-only now: `create_metrics(meter_provider)` builds the `image_scan` gauge (returns `None` when its argument is `None`); `Metrics` is the dataclass wrapping it. Re-exports `setup_telemetry`/`shutdown_telemetry` from `oke_scanner_core.telemetry` so `main.py`'s existing `from .telemetry import ...` line didn't need to change.
 
 ### `packages/scan/src/scan/main.py`
 Orchestration only (cleanup is in `packages/ocir_cleanup/src/ocir_cleanup/main.py`):
