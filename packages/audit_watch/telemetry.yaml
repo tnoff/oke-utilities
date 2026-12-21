@@ -1,9 +1,16 @@
 doc: ../../docs/telemetry-audit-watch.md
-ignore:
-  loggers:
-  - audit_watch
-  - root
-logs: {}
+logs:
+  audit_watch.main:
+    fields: {}
+    levels:
+    - DEBUG
+    - ERROR
+    - INFO
+    - WARNING
+  root:
+    fields: {}
+    levels:
+    - INFO
 metrics: {}
 service: audit-watch
 spans:

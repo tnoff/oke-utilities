@@ -26,7 +26,7 @@ from typing import Optional
 import oci
 from opentelemetry import trace
 from opentelemetry.trace import SpanKind, Status, StatusCode
-from oke_scanner_core.telemetry import setup_tracing, shutdown_telemetry
+from oke_scanner_core.telemetry import setup_telemetry, setup_tracing, shutdown_telemetry
 
 from .classify import UNNAMED, flags, in_networks, is_check
 from .config import ConfigError, WatchConfig
@@ -193,6 +193,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     except ConfigError as exc:
         logger.error("Bad configuration: %s", exc)
         return 1
+    _, logger_provider = setup_telemetry(cfg)
     tracer_provider = setup_tracing(cfg)
     try:
         # A cron Job, not a request or a message: an INTERNAL root. An audit that could not run is an error;
@@ -203,7 +204,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 span.set_status(Status(StatusCode.ERROR, "the span could not be audited"))
             return code
     finally:
-        shutdown_telemetry(None, None, logger, tracer_provider)
+        shutdown_telemetry(None, logger_provider, logger, tracer_provider)
 
 
 def watch(cfg: WatchConfig) -> int:
