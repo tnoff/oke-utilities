@@ -42,3 +42,17 @@ configMapGenerator:
         app.kubernetes.io/managed-by: grafana-operator
     files:
       - rpst-sidecar.json=dashboards/rpst-sidecar.json
+  - name: oke-security-scanner-dashboard
+    options:
+      labels:
+        # Without this label the operator does not notice a ConfigMap change.
+        app.kubernetes.io/managed-by: grafana-operator
+    files:
+      - security-scanner.json=dashboards/security-scanner.json
+  - name: oke-secret-age-dashboard
+    options:
+      labels:
+        # Without this label the operator does not notice a ConfigMap change.
+        app.kubernetes.io/managed-by: grafana-operator
+    files:
+      - secret-age.json=dashboards/secret-age.json
