@@ -319,6 +319,15 @@ Current state: **100% line coverage**, pylint 10.00/10, bandit clean.
 3. Don't attach a log handler — the root logger's OTLP handler already exports it.
 4. Spans, where a step is worth timing, come from `trace.get_tracer(__name__)` (no-ops unless `OTLP_TRACES_ENABLED`); document each in the package's `telemetry.yaml` with its `kind`.
 
+### Dashboards and alert rules (`observability/`)
+Grafana dashboards and the log-based alert rules for jwks-publisher, audit-watch, ocir-cleanup and rpst-sidecar live in `observability/` and are applied to the cluster by Flux (tnoff/docker-apps#2341, `clusters/prod/federated-oke-utilities.yaml`), through the Grafana Operator. Only what the apps themselves emit goes here (spans, their span metrics, logs); kube-state views such as "time since the last successful Job" and the `*-stale` rules stay in docker-apps.
+- `observability/dashboards/*.json` are generated once and then edited as JSON; keep a dashboard's `uid` (`oke-<app>`) and its entry in `dashboards.yaml` and `kustomization.yaml` in step.
+- A query on span metrics must name a span some `telemetry.yaml` declares (`observability-lint check .`, run in CI). Span metrics' `service_name` is the manifest's `service`, which for ocir_cleanup is `ocir-cleanup-cronjob`.
+- Span-metric duration buckets stop at 15 s: a run longer than that (ocir-cleanup takes minutes) reads as 15 s, so its dashboard takes durations from Tempo.
+- The rpst sidecar's dashboard has no span panels because tracing is off (`OTLP_TRACES_ENABLED`); add them when it is turned on.
+- Alert rule uids are `oke-utilities-<name>`. Do not reuse the old uids that are tombstoned in docker-apps' `rules.yaml`.
+- New dashboards default to no auto-refresh.
+
 ### Adding a new metric
 1. Add the gauge/counter creation to `create_metrics()` in `packages/scan/src/scan/telemetry.py` and add it as a field on the `Metrics` dataclass. (Scan-only concept -- `packages/ocir_cleanup` has no metrics instrument of its own today.)
 2. Pass the `Metrics` instance to the module that needs it.
