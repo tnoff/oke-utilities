@@ -49,8 +49,14 @@ class CleanupConfig:
     # Compartments that hold the OCIR repositories. Empty means search every compartment the
     # principal can see, which produces a 404 per compartment that lacks the repository.
     ocir_compartment_ids: list[str] = field(default_factory=list)
+    # A platform manifest no tag references is only deleted as an orphan once it is this old. A multi-arch
+    # push uploads the platform manifests before the manifest list that references them, so a sweep that
+    # lists the repository in between would otherwise delete the manifests of an image that is mid-push.
+    orphan_min_age_minutes: int = 60
 
     def __post_init__(self):
+        if self.orphan_min_age_minutes < 0:
+            raise ValueError("ORPHAN_MIN_AGE_MINUTES must not be negative")
         if self.cleanup_protect_tags_regex:
             try:
                 re.compile(self.cleanup_protect_tags_regex)
@@ -94,4 +100,5 @@ class CleanupConfig:
             cleanup_group_by_regex=os.getenv("CLEANUP_GROUP_BY_REGEX", ""),
             cleanup_repo=os.getenv("CLEANUP_REPO", ""),
             ocir_compartment_ids=[c for c in os.getenv("OCIR_COMPARTMENT_IDS", "").split(",") if c],
+            orphan_min_age_minutes=int(os.getenv("ORPHAN_MIN_AGE_MINUTES", "60")),
         )

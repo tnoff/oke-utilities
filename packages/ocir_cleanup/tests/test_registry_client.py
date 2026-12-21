@@ -988,6 +988,59 @@ class TestRegistryClient:
         assert 'ocid1.image.7' in orphan_ocids
 
     @patch('ocir_cleanup.registry_client.oci')
+    def test_young_unreferenced_platform_manifests_are_kept(self, mock_oci, config):
+        """A push in flight has its platform manifests up before its manifest list: too young to be an orphan."""
+        mock_oci.config.from_file.return_value = {'tenancy': 'ocid1.tenancy.test'}
+        mock_oci.artifacts.ArtifactsClient.return_value = Mock()
+        mock_oci.identity.IdentityClient.return_value = Mock()
+        mock_oci.object_storage.ObjectStorageClient.return_value = Mock()
+
+        client = RegistryClient(config)
+        client._repository_compartment_cache['myapp'] = 'ocid1.compartment.apps'
+        assert config.orphan_min_age_minutes == 60
+
+        now = datetime.now(timezone.utc)
+        client._ocir_image_cache['testnamespace/myapp'] = [
+            Image('test.ocir.io/testnamespace/myapp:v1', ocid='ocid1.image.1', created_at=now - timedelta(days=5), digest='sha256:tag1'),
+            # Pushed 30 seconds ago, not referenced yet: kept
+            Image('test.ocir.io/testnamespace/myapp:unknown@sha256:young', ocid='ocid1.image.2', created_at=now - timedelta(seconds=30), digest='sha256:young'),
+            # Just inside the minimum age: kept
+            Image('test.ocir.io/testnamespace/myapp:unknown@sha256:edge', ocid='ocid1.image.3', created_at=now - timedelta(minutes=59), digest='sha256:edge'),
+            # Past it: an orphan
+            Image('test.ocir.io/testnamespace/myapp:unknown@sha256:old', ocid='ocid1.image.4', created_at=now - timedelta(minutes=61), digest='sha256:old'),
+            # No creation time: cannot tell, kept
+            Image('test.ocir.io/testnamespace/myapp:unknown@sha256:undated', ocid='ocid1.image.5', digest='sha256:undated'),
+        ]
+
+        with patch.object(client, '_get_manifest_list_sub_digests', return_value={'sha256:something'}):
+            recommendations = client.get_orphaned_manifests({Image('test.ocir.io/testnamespace/myapp:v1')})
+
+        assert [img.ocid for rec in recommendations for img in rec.tags_to_delete] == ['ocid1.image.4']
+
+    @patch('ocir_cleanup.registry_client.oci')
+    def test_a_zero_minimum_age_keeps_only_undated_manifests(self, mock_oci, config):
+        """ORPHAN_MIN_AGE_MINUTES=0 deletes any dated orphan, however new."""
+        mock_oci.config.from_file.return_value = {'tenancy': 'ocid1.tenancy.test'}
+        mock_oci.artifacts.ArtifactsClient.return_value = Mock()
+        mock_oci.identity.IdentityClient.return_value = Mock()
+        mock_oci.object_storage.ObjectStorageClient.return_value = Mock()
+
+        config.orphan_min_age_minutes = 0
+        client = RegistryClient(config)
+        client._repository_compartment_cache['myapp'] = 'ocid1.compartment.apps'
+        now = datetime.now(timezone.utc)
+        client._ocir_image_cache['testnamespace/myapp'] = [
+            Image('test.ocir.io/testnamespace/myapp:v1', ocid='ocid1.image.1', created_at=now - timedelta(days=5), digest='sha256:tag1'),
+            Image('test.ocir.io/testnamespace/myapp:unknown@sha256:young', ocid='ocid1.image.2', created_at=now - timedelta(seconds=30), digest='sha256:young'),
+            Image('test.ocir.io/testnamespace/myapp:unknown@sha256:undated', ocid='ocid1.image.3', digest='sha256:undated'),
+        ]
+
+        with patch.object(client, '_get_manifest_list_sub_digests', return_value={'sha256:something'}):
+            recommendations = client.get_orphaned_manifests({Image('test.ocir.io/testnamespace/myapp:v1')})
+
+        assert [img.ocid for rec in recommendations for img in rec.tags_to_delete] == ['ocid1.image.2']
+
+    @patch('ocir_cleanup.registry_client.oci')
     def test_get_orphaned_manifests_no_orphans(self, mock_oci, config):
         """Test no orphans when all platform manifests are referenced by normal tags."""
         mock_config = {'tenancy': 'ocid1.tenancy.test'}
