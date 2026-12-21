@@ -109,8 +109,8 @@
     },
     {
       "type": "stat",
-      "title": "Runs in range",
-      "description": "ocir_cleanup.run spans in the selected range, all outcomes (one per run).",
+      "title": "Last run duration",
+      "description": "Duration of the latest ocir_cleanup.run, from the span metrics' duration sum and count (which, unlike the buckets, are not capped at 15 s).",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
@@ -123,7 +123,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "unit": "ms",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -162,19 +162,19 @@
           },
           "editorMode": "code",
           "range": true,
-          "expr": "sum(increase(traces_span_metrics_calls{service_name=\"ocir-cleanup-cronjob\", span_name=\"ocir_cleanup.run\"}[$__range]))",
-          "legendFormat": "runs"
+          "expr": "sum(increase(traces_span_metrics_duration_sum{service_name=\"ocir-cleanup-cronjob\", span_name=\"ocir_cleanup.run\"}[25m])) / sum(increase(traces_span_metrics_duration_count{service_name=\"ocir-cleanup-cronjob\", span_name=\"ocir_cleanup.run\"}[25m]))",
+          "legendFormat": "last run"
         }
       ],
       "id": 2
     },
     {
-      "type": "table",
-      "title": "Recent runs and their duration",
-      "description": "Recent ocir_cleanup.run traces with their duration (Tempo). Runs take minutes, longer than the span-metric duration buckets (15 s) can show, so duration comes from traces here.",
+      "type": "timeseries",
+      "title": "Run duration",
+      "description": "Average duration of ocir_cleanup.run over 25 minute windows, which is one run at a 20 minute cadence (milliseconds). From the span metrics' duration sum and count, which are not capped at 15 s like the buckets. A step that grows is in the per-step spans in Tempo.",
       "datasource": {
-        "type": "tempo",
-        "uid": "tempo"
+        "type": "prometheus",
+        "uid": "mimir"
       },
       "gridPos": {
         "x": 0,
@@ -183,21 +183,38 @@
         "h": 8
       },
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
         "overrides": []
       },
-      "options": {},
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
       "targets": [
         {
           "refId": "A",
           "datasource": {
-            "type": "tempo",
-            "uid": "tempo"
+            "type": "prometheus",
+            "uid": "mimir"
           },
-          "queryType": "traceql",
-          "query": "{resource.service.name=\"ocir-cleanup-cronjob\" && name=\"ocir_cleanup.run\"}",
-          "limit": 20,
-          "tableType": "traces"
+          "editorMode": "code",
+          "range": true,
+          "expr": "sum(increase(traces_span_metrics_duration_sum{service_name=\"ocir-cleanup-cronjob\", span_name=\"ocir_cleanup.run\"}[25m])) / sum(increase(traces_span_metrics_duration_count{service_name=\"ocir-cleanup-cronjob\", span_name=\"ocir_cleanup.run\"}[25m]))",
+          "legendFormat": "run duration"
         }
       ],
       "id": 3

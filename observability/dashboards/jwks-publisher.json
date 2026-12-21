@@ -47,7 +47,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 8,
+        "w": 12,
         "h": 6
       },
       "fieldConfig": {
@@ -109,67 +109,6 @@
     },
     {
       "type": "stat",
-      "title": "Runs in range",
-      "description": "jwks_publisher.run spans in the selected range, all outcomes (one per run).",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mimir"
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 0,
-        "w": 8,
-        "h": 6
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          },
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "area",
-        "textMode": "auto",
-        "justifyMode": "auto"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "mimir"
-          },
-          "editorMode": "code",
-          "range": true,
-          "expr": "sum(increase(traces_span_metrics_calls{service_name=\"jwks-publisher\", span_name=\"jwks_publisher.run\"}[$__range]))",
-          "legendFormat": "runs"
-        }
-      ],
-      "id": 2
-    },
-    {
-      "type": "stat",
       "title": "Key set changes (24h)",
       "description": "Times the publisher found the hosted key set different from the cluster's, or unreadable, and replaced it (log lines). Expected after a signing-key rotation; otherwise something wrote the bucket. The JWKS Hosted Key Set Changed alert fires on the same lines.",
       "datasource": {
@@ -177,9 +116,9 @@
         "uid": "P8E80F9AEF21F6940"
       },
       "gridPos": {
-        "x": 16,
+        "x": 12,
         "y": 0,
-        "w": 8,
+        "w": 12,
         "h": 6
       },
       "fieldConfig": {
@@ -229,7 +168,7 @@
           "queryType": "instant"
         }
       ],
-      "id": 3
+      "id": 2
     },
     {
       "type": "timeseries",
@@ -291,7 +230,7 @@
           "legendFormat": "p95"
         }
       ],
-      "id": 4
+      "id": 3
     },
     {
       "type": "timeseries",
@@ -342,7 +281,7 @@
           "legendFormat": "{{span_name}}"
         }
       ],
-      "id": 5
+      "id": 4
     },
     {
       "type": "table",
@@ -376,7 +315,7 @@
           "tableType": "traces"
         }
       ],
-      "id": 6
+      "id": 5
     },
     {
       "type": "logs",
@@ -408,7 +347,7 @@
           "queryType": "range"
         }
       ],
-      "id": 7
+      "id": 6
     }
   ]
 }
