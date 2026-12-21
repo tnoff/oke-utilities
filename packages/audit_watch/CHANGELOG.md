@@ -5,6 +5,12 @@ All notable changes to `audit-watch` (`packages/audit_watch`) are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-21
+
+### Changed
+
+- Spans that end cleanly now carry an explicit OK status (they ended UNSET before), so every span ends OK or ERROR.
+
 ## [0.3.0] - 2026-12-21
 
 ### Changed
