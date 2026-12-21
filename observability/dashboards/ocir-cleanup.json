@@ -47,7 +47,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 6,
+        "w": 12,
         "h": 6
       },
       "fieldConfig": {
@@ -116,9 +116,9 @@
         "uid": "mimir"
       },
       "gridPos": {
-        "x": 6,
+        "x": 12,
         "y": 0,
-        "w": 6,
+        "w": 12,
         "h": 6
       },
       "fieldConfig": {
