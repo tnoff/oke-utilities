@@ -1,0 +1,44 @@
+# What Flux applies from this repo (see tnoff/docker-apps#2341). The Grafana Operator turns these resources into a
+# folder, four dashboards and three alert rules in the Grafana in the monitoring namespace.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+configurations:
+  - nameref.yaml
+labels:
+  - pairs:
+      tnoff.dev/repo: oke-utilities
+    includeSelectors: false
+resources:
+  - folder.yaml
+  - dashboards.yaml
+  - alerts/oke-utilities.yaml
+configMapGenerator:
+  - name: oke-jwks-publisher-dashboard
+    options:
+      labels:
+        # Without this label the operator does not notice a ConfigMap change.
+        app.kubernetes.io/managed-by: grafana-operator
+    files:
+      - jwks-publisher.json=dashboards/jwks-publisher.json
+  - name: oke-audit-watch-dashboard
+    options:
+      labels:
+        # Without this label the operator does not notice a ConfigMap change.
+        app.kubernetes.io/managed-by: grafana-operator
+    files:
+      - audit-watch.json=dashboards/audit-watch.json
+  - name: oke-ocir-cleanup-dashboard
+    options:
+      labels:
+        # Without this label the operator does not notice a ConfigMap change.
+        app.kubernetes.io/managed-by: grafana-operator
+    files:
+      - ocir-cleanup.json=dashboards/ocir-cleanup.json
+  - name: oke-rpst-sidecar-dashboard
+    options:
+      labels:
+        # Without this label the operator does not notice a ConfigMap change.
+        app.kubernetes.io/managed-by: grafana-operator
+    files:
+      - rpst-sidecar.json=dashboards/rpst-sidecar.json

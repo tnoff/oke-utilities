@@ -1,0 +1,392 @@
+{
+  "uid": "oke-ocir-cleanup",
+  "title": "OCIR Cleanup",
+  "tags": [
+    "oke-utilities",
+    "ocir-cleanup"
+  ],
+  "editable": true,
+  "graphTooltip": 0,
+  "description": "Health of the ocir-cleanup CronJob, which deletes old images and unreferenced manifests from OCIR: span success rate, run outcomes and durations, per-step p95 (orphan scan, recommend, delete), error spans and its logs. Its service name in telemetry is ocir-cleanup-cronjob. The OCIR Cleanup Stale alert stays in tnoff/docker-apps (it reads kube-state).",
+  "refresh": "",
+  "schemaVersion": 42,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "templating": {
+    "list": []
+  },
+  "links": [],
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Span success rate",
+      "description": "Share of ocir-cleanup's spans that did not end in error over the selected range (span metrics). Runs are every 20 minutes, so this is a ratio of increases over the whole range, not a 5m rate.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.95
+              },
+              {
+                "color": "green",
+                "value": 0.99
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "min": 0,
+          "max": 1,
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "range": true,
+          "expr": "sum(increase(traces_span_metrics_calls{service_name=\"ocir-cleanup-cronjob\", status_code!=\"STATUS_CODE_ERROR\"}[$__range])) / sum(increase(traces_span_metrics_calls{service_name=\"ocir-cleanup-cronjob\"}[$__range]))",
+          "legendFormat": "success rate"
+        }
+      ],
+      "id": 1
+    },
+    {
+      "type": "stat",
+      "title": "Runs in range",
+      "description": "ocir_cleanup.run spans in the selected range, all outcomes (one per run).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 4,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "range": true,
+          "expr": "sum(increase(traces_span_metrics_calls{service_name=\"ocir-cleanup-cronjob\", span_name=\"ocir_cleanup.run\"}[$__range]))",
+          "legendFormat": "runs"
+        }
+      ],
+      "id": 2
+    },
+    {
+      "type": "stat",
+      "title": "Error spans in range",
+      "description": "Spans of any name that ended in error in the selected range.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 0,
+        "w": 4,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "range": true,
+          "expr": "sum(increase(traces_span_metrics_calls{service_name=\"ocir-cleanup-cronjob\", status_code=\"STATUS_CODE_ERROR\"}[$__range])) or vector(0)",
+          "legendFormat": "errors"
+        }
+      ],
+      "id": 3
+    },
+    {
+      "type": "timeseries",
+      "title": "Runs by outcome",
+      "description": "ocir_cleanup.run spans per 30 minutes by status.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "range": true,
+          "expr": "sum by (status_code) (increase(traces_span_metrics_calls{service_name=\"ocir-cleanup-cronjob\", span_name=\"ocir_cleanup.run\"}[30m]))",
+          "legendFormat": "{{status_code}}"
+        }
+      ],
+      "id": 4
+    },
+    {
+      "type": "table",
+      "title": "Recent runs and their duration",
+      "description": "Recent ocir_cleanup.run traces with their duration (Tempo). Runs take minutes, longer than the span-metric duration buckets (15 s) can show, so duration comes from traces here.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"ocir-cleanup-cronjob\" && name=\"ocir_cleanup.run\"}",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ],
+      "id": 5
+    },
+    {
+      "type": "table",
+      "title": "Error Spans",
+      "description": "Spans from ocir-cleanup that ended in error (Tempo).",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"ocir-cleanup-cronjob\" && status=error}",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ],
+      "id": 6
+    },
+    {
+      "type": "logs",
+      "title": "Warnings and errors",
+      "description": "WARN and above from ocir-cleanup (Loki).",
+      "datasource": {
+        "type": "loki",
+        "uid": "P8E80F9AEF21F6940"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 9
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
+          "expr": "{service_name=\"ocir-cleanup-cronjob\"} | severity_text=~\"WARN|ERROR|FATAL\"",
+          "queryType": "range"
+        }
+      ],
+      "id": 7
+    }
+  ]
+}

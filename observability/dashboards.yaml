@@ -1,0 +1,57 @@
+# One dashboard per app that has telemetry worth a screen. secret-age and the scanner are covered by trace-span alerts
+# in tnoff/docker-apps for now.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: oke-jwks-publisher
+spec:
+  uid: oke-jwks-publisher
+  folderRef: oke-utilities
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  configMapRef:
+    name: oke-jwks-publisher-dashboard
+    key: jwks-publisher.json
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: oke-audit-watch
+spec:
+  uid: oke-audit-watch
+  folderRef: oke-utilities
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  configMapRef:
+    name: oke-audit-watch-dashboard
+    key: audit-watch.json
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: oke-ocir-cleanup
+spec:
+  uid: oke-ocir-cleanup
+  folderRef: oke-utilities
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  configMapRef:
+    name: oke-ocir-cleanup-dashboard
+    key: ocir-cleanup.json
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: oke-rpst-sidecar
+spec:
+  uid: oke-rpst-sidecar
+  folderRef: oke-utilities
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  configMapRef:
+    name: oke-rpst-sidecar-dashboard
+    key: rpst-sidecar.json

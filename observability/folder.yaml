@@ -1,0 +1,11 @@
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata:
+  name: oke-utilities
+spec:
+  # Set explicitly: an empty uid lets the operator adopt an existing folder with the same name.
+  uid: oke-utilities
+  title: OKE Utilities
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana

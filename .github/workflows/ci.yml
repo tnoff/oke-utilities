@@ -31,6 +31,7 @@ jobs:
   #              packages/core is in none of them: every image installs its pinned core-vX.Y.Z tarball, so core
   #              reaches an image only through the Renovate PR that moves that pin (which touches the package).
   #   workflows  .github/
+  #   observability  observability/, every packages/*/telemetry.yaml, .github/
   #
   # This is an ALLOW-list: a path not named here runs nothing. So a new top-level source directory (a move to
   # src/, say) must be added to `tests` or its changes ship untested. The secret scan is not gated at all:
@@ -50,6 +51,7 @@ jobs:
       tests: ${{ steps.filter.outputs.tests }}
       images: ${{ steps.filter.outputs.images }}
       workflows: ${{ steps.filter.outputs.workflows }}
+      observability: ${{ steps.filter.outputs.observability }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -99,6 +101,7 @@ jobs:
           echo "images: ${images}"
           echo "images=${images}" >> "$GITHUB_OUTPUT"
           flag workflows '^\.github/'
+          flag observability '^(observability/|packages/[^/]+/telemetry\.yaml$|\.github/)'
 
   # Secret scan and workflow contracts in one job (composite actions, so one runner and one checkout).
   #
@@ -173,6 +176,34 @@ jobs:
     with:
       dockerfile: packages/${{ matrix.image }}/Dockerfile
 
+  # The dashboards and alert rules in observability/ (applied to Grafana by Flux and the Grafana Operator, see
+  # tnoff/docker-apps#2341). observability-lint checks every query against the packages' telemetry.yaml manifests and
+  # the collector's span metrics declared in observability/lint.yaml; the kustomize build proves what Flux will
+  # apply still renders. It is not on PyPI, so it installs from its release tag; bump the tag when a new release
+  # is wanted.
+  observability:
+    name: Observability
+    needs: changes
+    if: needs.changes.outputs.observability == 'true'
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Install observability-lint
+        run: pip install "git+https://github.com/tnoff/observability-lint@v0.5.0"
+
+      - name: Lint
+        run: observability-lint check .
+
+      - name: Render what Flux applies
+        run: kubectl kustomize observability > /dev/null
+
   bump-version:
     name: Bump version
     # The dev- prefix comes from the shared python preset and is load-bearing: it is what decides whether an
@@ -201,7 +232,7 @@ jobs:
     # This job always runs and its name never changes, so the ruleset requires exactly one context and the
     # jobs underneath stay free to change.
     if: always()
-    needs: [changes, checks, test, build]
+    needs: [changes, checks, test, observability, build]
     runs-on: ubuntu-26.04
     steps:
       - name: Summarise
@@ -209,6 +240,7 @@ jobs:
           echo "changes:    ${{ needs.changes.result }}"
           echo "checks:     ${{ needs.checks.result }}"
           echo "test:       ${{ needs.test.result }}"
+          echo "observability: ${{ needs.observability.result }}"
           echo "build:      ${{ needs.build.result }}"
 
       - name: Fail if any job failed
@@ -217,6 +249,7 @@ jobs:
           needs.changes.result == 'failure' || needs.changes.result == 'cancelled' ||
           needs.checks.result == 'failure' || needs.checks.result == 'cancelled' ||
           needs.test.result == 'failure' || needs.test.result == 'cancelled' ||
+          needs.observability.result == 'failure' || needs.observability.result == 'cancelled' ||
           needs.build.result == 'failure' || needs.build.result == 'cancelled'
         run: |
           echo "::error::One or more CI jobs did not pass."

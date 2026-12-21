@@ -1,0 +1,140 @@
+# The three log-based rules of the apps in this repo, moved from tnoff/docker-apps (monitoring/grafana/rules.yaml).
+# They match log lines (the apps ship them over OTLP), selected by service_name, which replaces the old namespace
+# selector and the raw stdout stream. The *-stale rules stay in docker-apps: they read kube-state metrics.
+#
+# The uids are new on purpose (<repo>-<name>), not the old jwks-hosted-key-set-changed / rpst-exchange-failing /
+# audit-watch-flagged. A uid that exists as a file-provisioned rule cannot be created through the API, and a
+# deleteRules tombstone for a uid that comes back would delete the live rule at every Grafana restart. The old
+# rules are removed in docker-apps once these are live.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: oke-utilities
+spec:
+  name: oke-utilities
+  folderRef: oke-utilities
+  interval: 1m
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  rules:
+    # The public key set that OCI verifies ServiceAccount tokens against was found different from the cluster's live one
+    # (tnoff/terraform#191). The publisher REPLACES the hosted file with the live set, so this fires once after something
+    # changed the file and once per legitimate signing-key rotation. A change that was not a rotation is the one thing
+    # worth investigating. Matches both "differs from the cluster's" and "is not a valid key set".
+    - uid: oke-utilities-jwks-hosted-key-set-changed
+      title: JWKS Hosted Key Set Changed
+      condition: C
+      for: 0s
+      # No matching lines is the normal state.
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      annotations:
+        summary: The hosted JWKS key set was replaced by the publisher
+        description: >-
+          The publisher found the public key set different from the cluster's in the last 15 minutes and replaced it. Expected after a cluster signing-key rotation; otherwise something wrote the bucket (anyone who can write it can mint ServiceAccount identities). Check the log line's added/removed kids, the bucket's object versions and audit events.
+      data:
+        - refId: A
+          datasourceUid: P8E80F9AEF21F6940
+          relativeTimeRange: {from: 900, to: 0}
+          model:
+            refId: A
+            datasource: {type: loki, uid: P8E80F9AEF21F6940}
+            editorMode: code
+            queryType: instant
+            expr: sum(count_over_time({service_name="jwks-publisher"} |~ `Hosted key set (differs from the cluster|is not a valid key set)` [15m]))
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: gt, params: [0]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query
+    # ServiceAccount-token federation, consumer side (tnoff/terraform#191). The sidecar retries forever with 2s..120s
+    # backoff and a token lasts 3h (refreshed at half), so a broken exchange is invisible until the running token expires.
+    # Attempt 8 is about four minutes of consecutive failures; a blip that heals on its own never gets there.
+    - uid: oke-utilities-rpst-exchange-failing
+      title: RPST Exchange Failing
+      condition: C
+      for: 0s
+      # No matching lines is the normal state.
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      annotations:
+        summary: An rpst sidecar cannot exchange its ServiceAccount token
+        description: >-
+          A sidecar has failed 8+ times in a row in the last 10 minutes. Its workload keeps the old token until it expires (up to 3h), then loses OCI access. Read the sidecar log line for the HTTP status: 401 usually means the JWKS or the trust (see docs/k8s-workload-federation.md in terraform-admin, failure table), 400 the trust or exchange app, a timeout the network.
+      data:
+        - refId: A
+          datasourceUid: P8E80F9AEF21F6940
+          relativeTimeRange: {from: 600, to: 0}
+          model:
+            refId: A
+            datasource: {type: loki, uid: P8E80F9AEF21F6940}
+            editorMode: code
+            queryType: instant
+            expr: sum(count_over_time({service_name="rpst-sidecar"} |~ `RPST exchange failed \(attempt ([89]|[1-9][0-9]+)\)` [10m]))
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: gt, params: [0]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query
+    # Audit watch (tnoff/terraform#191): OCI Audit events made by resource principals. Warns on a refused call and on a
+    # write that is not a known OKE write. Events carry no principal name, so the line gives the operation, status and IP.
+    - uid: oke-utilities-audit-watch-flagged
+      title: Audit Watch Flagged
+      condition: C
+      for: 0s
+      # No matching lines is the normal state.
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      annotations:
+        summary: A resource principal was refused, or wrote something unexpected
+        description: >-
+          audit-watch found an OCI Audit event from a resource principal that was DENIED (status 404 NotAuthorizedOrNotFound, 401 or 403) or an UNEXPECTED_WRITE (not a read, not a known OKE write) in the last 15 minutes. Read the warning line in Loki (service_name audit-watch) for the operation, status, source IP and HTTP method. Events from resource principals carry no principal name: match the IP to a pod (kubectl get pods -A -o wide). A denial from a federated workload usually means a policy was removed or the workload asks for more than its grant; a write from an IP that is not an OKE service is worth investigating. Add a legitimate write to KNOWN_WRITE_EVENTS on the CronJob.
+      data:
+        - refId: A
+          datasourceUid: P8E80F9AEF21F6940
+          relativeTimeRange: {from: 900, to: 0}
+          model:
+            refId: A
+            datasource: {type: loki, uid: P8E80F9AEF21F6940}
+            editorMode: code
+            queryType: instant
+            expr: sum(count_over_time({service_name="audit-watch"} |~ `audit-watch (DENIED|UNEXPECTED_WRITE)` [15m]))
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: gt, params: [0]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query
