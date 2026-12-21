@@ -5,6 +5,12 @@ All notable changes to `rpst-sidecar` (`packages/rpst_sidecar`) are documented i
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-21
+
+### Changed
+
+- Added opt-in log export: with `OTLP_LOGS_ENABLED=true` and a collector endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT`, or `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`) every log line is also sent as an OTLP log record, over the same standard-library JSON exporter as the spans, so the binary is still dependency-free. The stdout lines are unchanged. Records carry the real severity (`INFO`, `WARN`, `ERROR`) and, for the lines about a refresh, that refresh span's trace and span id when tracing is on too. Off by default; a bad endpoint or a down collector never affects an exchange, and the exporter's own failures go to stdout only.
+
 ## [0.4.0] - 2026-12-20
 
 ### Changed
