@@ -43,7 +43,7 @@ class TestScanImageSpan:
         span = one(spans, 'scan.image')
         assert span.kind == SpanKind.CLIENT
         assert dict(span.attributes) == {'image': 'tnoff/app', 'attempts': 1, 'outcome': 'ok', 'critical': 1, 'high': 2}
-        assert span.status.status_code == StatusCode.UNSET
+        assert span.status.status_code == StatusCode.OK
 
     @patch('scan.scanner.sleep')
     @patch('scan.scanner.subprocess.run')
@@ -64,7 +64,7 @@ class TestScanImageSpan:
 
         span = one(spans, 'scan.image')
         assert span.attributes['outcome'] == 'not_found'
-        assert span.status.status_code == StatusCode.UNSET
+        assert span.status.status_code == StatusCode.OK
         assert not span.events
 
     @pytest.mark.parametrize("failure, outcome", [
@@ -140,7 +140,7 @@ class TestRunSpans:
 
         root = one(spans, 'scan.run')
         assert dict(root.attributes) == {'images': 1, 'failed': 0, 'skipped': 1, 'critical': 1, 'high': 3}
-        assert root.status.status_code == StatusCode.UNSET
+        assert root.status.status_code == StatusCode.OK
 
     def test_a_failed_scan_makes_the_run_an_error(self, spans):
         results = CompleteScanResult()

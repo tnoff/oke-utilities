@@ -148,6 +148,10 @@ class TrivyScanner:
         with TRACER.start_as_current_span("scan.trivy.update_db", kind=SpanKind.CLIENT) as span:
             self.db_updated = self._download_database()
             span.set_attribute("updated", self.db_updated)
+            if self.db_updated:
+                span.set_status(Status(StatusCode.OK))
+            else:
+                span.set_status(Status(StatusCode.ERROR, "the database update failed; the cached copy is used"))
             return self.db_updated
 
     def _download_database(self) -> bool:
@@ -186,6 +190,7 @@ class TrivyScanner:
             result = self._trivy_scan(image, span)
             if result:
                 span.set_attributes({"outcome": "ok", "critical": result.critical_count, "high": result.high_count})
+                span.set_status(Status(StatusCode.OK))
             return result
 
     def _trivy_scan(self, image: Image, span) -> Optional[ScanResult]:
@@ -226,7 +231,9 @@ class TrivyScanner:
                 except subprocess.CalledProcessError as e:
                     stderr = e.stderr or ""
                     if any(marker in stderr for marker in IMAGE_GONE_MARKERS):
+                        # Not an error: the caller decides whether a gone image matters
                         span.set_attribute("outcome", "not_found")
+                        span.set_status(Status(StatusCode.OK))
                         raise ImageNotFoundError(image.full_name) from e
                     if attempt <= self.cfg.trivy_retries and any(marker in stderr for marker in TRANSIENT_MARKERS):
                         logger.warning(

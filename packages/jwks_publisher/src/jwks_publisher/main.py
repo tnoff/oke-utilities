@@ -40,8 +40,9 @@ def run(cfg: JwksPublisherConfig, hosted: Optional[HostedJwks] = None) -> int:
         return outcome("misconfigured")
 
     try:
-        with TRACER.start_as_current_span("jwks_publisher.live.fetch", kind=SpanKind.CLIENT):
+        with TRACER.start_as_current_span("jwks_publisher.live.fetch", kind=SpanKind.CLIENT) as span:
             raw = fetch_live_jwks(cfg.jwks_url, cfg.service_account_dir, cfg.request_timeout)
+            span.set_status(Status(StatusCode.OK))
         live, live_kids = canonicalize(raw)
     except (JwksError, OSError) as exc:
         logger.error("Cannot read a publishable key set from the API server; hosted copy left alone: %s", exc)
@@ -117,6 +118,8 @@ def main() -> int:
             code = run(cfg)
             if code:
                 span.set_status(Status(StatusCode.ERROR, "the hosted key set is not known to be current"))
+            else:
+                span.set_status(Status(StatusCode.OK))
             return code
     finally:
         shutdown_telemetry(None, logger_provider, logger, tracer_provider)

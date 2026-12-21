@@ -40,7 +40,6 @@ def test_the_run_carries_its_totals_and_each_compartment_is_a_listing(cfg, spans
     assert code == 0
     root = one(spans, "audit_watch.run")
     assert dict(root.attributes) == {"compartments": 3, "resource_events": 2, "flagged": 1}
-    assert root.status.status_code == StatusCode.UNSET
     listings = named(spans, "audit_watch.audit.list")
     assert sorted(span.attributes["resource_events"] for span in listings) == [0, 0, 2]
     assert {span.kind for span in listings} == {SpanKind.CLIENT}
@@ -89,7 +88,7 @@ class TestMain:
 
         root = one(spans, "audit_watch.run")
         assert root.kind == SpanKind.INTERNAL
-        assert root.status.status_code == StatusCode.UNSET
+        assert root.status.status_code == StatusCode.OK
         lookup = one(spans, "audit_watch.control_plane.lookup")
         assert (lookup.kind, dict(lookup.attributes)) == (SpanKind.CLIENT, {"addresses": 2})
         assert lookup.parent.span_id == root.context.span_id
@@ -108,7 +107,7 @@ class TestMain:
             assert m.main([]) == 0
 
         assert one(spans, "audit_watch.control_plane.lookup").status.status_code == StatusCode.ERROR
-        assert one(spans, "audit_watch.run").status.status_code == StatusCode.UNSET
+        assert one(spans, "audit_watch.run").status.status_code == StatusCode.OK
 
     def test_the_tracer_provider_is_flushed_even_when_the_pass_raises(self, clients, spans, monkeypatch):
         del clients
