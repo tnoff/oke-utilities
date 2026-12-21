@@ -63,6 +63,7 @@ def read_all(cfg: SecretAgeConfig, snapshot: Snapshot | None = None) -> tuple[li
                 failed += 1
                 continue
             span.set_attribute("findings", len(found))
+            span.set_status(Status(StatusCode.OK))
             findings.extend(found)
             if snapshot:
                 snapshot.record_success(name, found)
@@ -76,11 +77,14 @@ def run_cycle(cfg: SecretAgeConfig, snapshot: Snapshot, send_discord_report: boo
         findings, failed = read_all(cfg, snapshot)
         report = aggregate(findings)
         if send_discord_report:
-            with TRACER.start_as_current_span("secret_age.report", kind=SpanKind.CLIENT):
+            with TRACER.start_as_current_span("secret_age.report", kind=SpanKind.CLIENT) as report_span:
                 send_report(cfg.discord_webhook_url, report)
+                report_span.set_status(Status(StatusCode.OK))
         span.set_attributes({"findings": report.total, "actionable": report.actionable, "readers_failed": failed})
         if failed:
             span.set_status(Status(StatusCode.ERROR, f"{failed} readers failed"))
+        else:
+            span.set_status(Status(StatusCode.OK))
     logger.info("Run complete: %d actionable / %d total", report.actionable, report.total)
     return report
 

@@ -131,7 +131,7 @@ class TestHostedSpans:
                        if span.name == "jwks_publisher.hosted.read")
         assert found == [False, True]
         assert {span.kind for span in spans.get_finished_spans()} == {SpanKind.CLIENT}
-        assert {span.status.status_code for span in spans.get_finished_spans()} == {StatusCode.UNSET}
+        assert {span.status.status_code for span in spans.get_finished_spans()} == {StatusCode.OK}
 
     def test_a_refused_read_is_an_error_span(self, cfg, client, spans):
         client.get_object.side_effect = service_error(403)
@@ -150,7 +150,7 @@ class TestHostedSpans:
 
         statuses = [span.status.status_code for span in spans.get_finished_spans()
                     if span.name == "jwks_publisher.hosted.write"]
-        assert statuses == [StatusCode.UNSET, StatusCode.ERROR]
+        assert statuses == [StatusCode.OK, StatusCode.ERROR]
 
 
 class TestMain:

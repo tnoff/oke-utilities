@@ -59,6 +59,8 @@ def test_an_enabled_sweep_deletes_in_two_phases(base_config, registry, spans):
     root = one(spans, 'ocir_cleanup.run')
     assert dict(root.attributes) == {'enabled': True, 'repos': 1, 'recommended': 2, 'deleted': 3}
     assert len([span for span in spans.get_finished_spans() if span.name == 'ocir_cleanup.discord.notify']) == 2
+    # A clean sweep ends every span OK: none is left UNSET
+    assert {span.status.status_code for span in spans.get_finished_spans()} == {StatusCode.OK}
 
 
 def test_without_a_notifier_there_is_no_notify_span(base_config, registry, spans):

@@ -5,7 +5,7 @@ from logging import getLogger
 from typing import Optional
 
 import oci
-from opentelemetry.trace import SpanKind
+from opentelemetry.trace import SpanKind, Status, StatusCode
 
 from .config import JwksPublisherConfig
 from .telemetry import TRACER
@@ -43,9 +43,11 @@ class HostedJwks:
             except oci.exceptions.ServiceError as exc:
                 if exc.status == 404:
                     span.set_attribute("found", False)
+                    span.set_status(Status(StatusCode.OK))
                     return None
                 raise
             span.set_attribute("found", True)
+            span.set_status(Status(StatusCode.OK))
             return response.data.content.decode("utf-8"), response.headers.get("etag")
 
     def write(self, body: str, etag: Optional[str]) -> None:
@@ -55,7 +57,7 @@ class HostedJwks:
         silently clobbered. The policy ("use objects") allows an overwrite but not
         a create, so a missing object is an error, not something to repair here.
         """
-        with TRACER.start_as_current_span("jwks_publisher.hosted.write", kind=SpanKind.CLIENT):
+        with TRACER.start_as_current_span("jwks_publisher.hosted.write", kind=SpanKind.CLIENT) as span:
             self._client.put_object(
                 self.namespace,
                 self.bucket,
@@ -65,3 +67,4 @@ class HostedJwks:
                 cache_control="no-store",
                 if_match=etag,
             )
+            span.set_status(Status(StatusCode.OK))

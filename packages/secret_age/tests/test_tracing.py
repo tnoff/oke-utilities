@@ -62,7 +62,7 @@ def test_a_failing_reader_is_an_error_span_and_the_others_still_run(cfg, readers
     assert broken.status.status_code == StatusCode.ERROR
     assert broken.events[0].name == "exception"
     assert "findings" not in broken.attributes
-    assert one(spans, "secret_age.reader", reader="k8s").status.status_code == StatusCode.UNSET
+    assert one(spans, "secret_age.reader", reader="k8s").status.status_code == StatusCode.OK
 
 
 def test_main_is_an_internal_root_with_the_report_as_a_client_child(readers, monkeypatch, spans):
@@ -74,7 +74,7 @@ def test_main_is_an_internal_root_with_the_report_as_a_client_child(readers, mon
     root = one(spans, "secret_age.run")
     assert root.kind == SpanKind.INTERNAL
     assert dict(root.attributes) == {"findings": 2, "actionable": 0, "readers_failed": 0}
-    assert root.status.status_code == StatusCode.UNSET
+    assert root.status.status_code == StatusCode.OK
     assert one(spans, "secret_age.report").kind == SpanKind.CLIENT
     assert one(spans, "secret_age.report").parent.span_id == root.context.span_id
 

@@ -15,7 +15,7 @@ from typing import Optional
 
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.trace import SpanKind
+from opentelemetry.trace import SpanKind, Status, StatusCode
 from oke_scanner_core.image import Image
 from oke_scanner_core.k8s_client import KubernetesClient
 from oke_scanner_core.log_redaction import install_log_redaction
@@ -34,8 +34,9 @@ TRACER = trace.get_tracer(__name__)
 def _notified(send, *args, **kwargs):
     """Send one Discord report inside its own CLIENT span."""
     logger.debug("Sending Discord webhook notification...")
-    with TRACER.start_as_current_span("ocir_cleanup.discord.notify", kind=SpanKind.CLIENT):
+    with TRACER.start_as_current_span("ocir_cleanup.discord.notify", kind=SpanKind.CLIENT) as span:
         send(*args, **kwargs)
+        span.set_status(Status(StatusCode.OK))
 
 
 def _deleted(registry_client: RegistryClient, recommendations, phase: str) -> list[Image]:
@@ -43,6 +44,7 @@ def _deleted(registry_client: RegistryClient, recommendations, phase: str) -> li
     with TRACER.start_as_current_span("ocir_cleanup.delete", kind=SpanKind.CLIENT, attributes={"phase": phase}) as span:
         deleted = registry_client.delete_ocir_images(recommendations)
         span.set_attribute("images", len(deleted))
+        span.set_status(Status(StatusCode.OK))
         return deleted
 
 
@@ -61,6 +63,7 @@ def run_cleanup(
     with TRACER.start_as_current_span("ocir_cleanup.run", kind=SpanKind.INTERNAL,
                                       attributes={"enabled": bool(config.ocir_cleanup_enabled)}) as span:
         _sweep(config, notifier, span)
+        span.set_status(Status(StatusCode.OK))
 
 
 def _sweep(config: CleanupConfig, notifier: Optional[DiscordNotifier], span):
@@ -69,6 +72,7 @@ def _sweep(config: CleanupConfig, notifier: Optional[DiscordNotifier], span):
     with TRACER.start_as_current_span("ocir_cleanup.k8s.discover", kind=SpanKind.CLIENT) as discover:
         discovered_images = k8s_client.get_all_images()
         discover.set_attribute("images", len(discovered_images))
+        discover.set_status(Status(StatusCode.OK))
 
     if config.cleanup_repo:
         logger.info(f"Cleanup scoped to repo: {config.cleanup_repo}")
@@ -93,6 +97,7 @@ def _sweep(config: CleanupConfig, notifier: Optional[DiscordNotifier], span):
         )
         recommended = sum(len(rec.tags_to_delete) for rec in cleanup_recommendations)
         recommend.set_attribute("recommended", recommended)
+        recommend.set_status(Status(StatusCode.OK))
     # The scan augments `images` in place with the configured extras; union the
     # extras explicitly too so the per-repo "nothing deleted" report stays
     # complete regardless of that in-place augmentation.
@@ -116,6 +121,7 @@ def _sweep(config: CleanupConfig, notifier: Optional[DiscordNotifier], span):
             images, extra_repositories=extras,
         )
         orphans.set_attribute("orphaned", sum(len(rec.tags_to_delete) for rec in orphan_recommendations))
+        orphans.set_status(Status(StatusCode.OK))
     for rec in orphan_recommendations:
         logger.info(f"Found {len(rec.tags_to_delete)} orphaned manifests in {rec.repository}")
 

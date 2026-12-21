@@ -98,6 +98,7 @@ def run_scan(
     with TRACER.start_as_current_span("scan.k8s.discover", kind=SpanKind.CLIENT) as span:
         images = k8s_client.get_all_images()
         span.set_attribute("images", len(images))
+        span.set_status(Status(StatusCode.OK))
     extra_images, invalid_extras = parse_extra_images(config.extra_images)
     if extra_images:
         logger.info(f"Adding {len(extra_images)} extra images to scan")
@@ -132,8 +133,9 @@ def run_scan(
 
     if notifier:
         logger.debug("Sending Discord webhook notification...")
-        with TRACER.start_as_current_span("scan.discord.notify", kind=SpanKind.CLIENT):
+        with TRACER.start_as_current_span("scan.discord.notify", kind=SpanKind.CLIENT) as span:
             notifier.send_image_scan_report(scan_results)
+            span.set_status(Status(StatusCode.OK))
 
     if scanner_metrics:
         logger.info('Sending out scan metrics')
@@ -152,6 +154,8 @@ def describe_run(span, scan_results: CompleteScanResult) -> None:
     })
     if scan_results.failed_scans:
         span.set_status(Status(StatusCode.ERROR, f"{scan_results.failed_scans} scans failed"))
+    else:
+        span.set_status(Status(StatusCode.OK))
 
 def main() -> int:
     """Run the security scanner."""

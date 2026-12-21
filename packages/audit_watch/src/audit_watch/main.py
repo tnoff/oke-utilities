@@ -53,6 +53,7 @@ def compartments(identity, tenancy_id: str) -> list[str]:
             lifecycle_state="ACTIVE",
         ).data
         span.set_attribute("compartments", len(found) + 1)
+        span.set_status(Status(StatusCode.OK))
         return [tenancy_id] + [c.id for c in found]
 
 
@@ -147,6 +148,7 @@ def run(
                     if detail and len(details[key]) < DETAIL_SAMPLES:
                         details[key].add(detail)
                 span.set_attribute("resource_events", listed)
+                span.set_status(Status(StatusCode.OK))
                 total += listed
         except oci.exceptions.ServiceError as exc:
             logger.error("Cannot list audit events for a compartment: %s %s", exc.status, exc.message)
@@ -202,6 +204,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             code = watch(cfg)
             if code:
                 span.set_status(Status(StatusCode.ERROR, "the span could not be audited"))
+            else:
+                span.set_status(Status(StatusCode.OK))
             return code
     finally:
         shutdown_telemetry(None, logger_provider, logger, tracer_provider)
@@ -218,6 +222,7 @@ def watch(cfg: WatchConfig) -> int:
         with TRACER.start_as_current_span("audit_watch.control_plane.lookup", kind=SpanKind.CLIENT) as span:
             control_plane = api_server_ips()
             span.set_attribute("addresses", len(control_plane))
+            span.set_status(Status(StatusCode.OK))
         logger.info("audit-watch control plane ips=%s", ",".join(sorted(control_plane)))
     except ControlPlaneError as exc:
         # Not fatal: without the addresses the control plane's writes are flagged like any other, which
