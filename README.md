@@ -366,10 +366,14 @@ prefix of the stdout line is the record's timestamp, severity and scope, so the 
 as well. `--once` flushes before it exits; `--check` never exports. The exporter cannot get in the way of the
 exchange (same rules as tracing: a bad endpoint logs one warning and runs without export, a full queue of 256 records
 drops records, and an export failure is written to stdout only, once, so it is never shipped back into the queue).
+A batch whose post fails is tried once more after 2 seconds, and only a second failure is reported and drops the
+batch: a pod's first request to the collector can time out while its network is still coming up, which would
+otherwise lose its first lines (the 2026-12-21 rollout lost them in 8 of 12 pods).
 
-**Deploying it:** a pod that ships over OTLP must stop being scraped from stdout, or each line lands in Loki
-twice. The collector's `filelog/rpst-sidecar` receiver matches every pod's `rpst` container, so turn export on for
-all of them, or exclude the pods that ship from that glob.
+**Deploying it:** the pod needs the label that lets it reach the collector (`otel.access: "enabled"` in
+`tnoff/docker-apps`). In that repo the collector no longer scrapes the `rpst` container from stdout, so a pod that
+does not ship over OTLP has its sidecar lines on `kubectl logs` only. (Before that, scraping and shipping the same
+pod put each line in Loki twice.)
 
 ### Log lines other things read
 

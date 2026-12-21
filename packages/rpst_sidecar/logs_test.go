@@ -333,6 +333,40 @@ func TestADownCollectorIsReportedOnceOnStdoutOnlyAndNeverReshipped(t *testing.T)
 	}
 }
 
+func TestAFailedLogPostIsRetriedOnceAndTheBatchIsDeliveredWithoutAWarning(t *testing.T) {
+	logs := captureLog(t)
+	c := newCollector(t)
+	c.failNextPosts(1)
+	shipper := newTestShipper(t, c)
+
+	shipper.export([]logRecord{{when: time.Now(), severity: 9, text: "INFO", body: "first lines"}})
+	detached(shipper)
+
+	if len(c.posts()) != 2 {
+		t.Fatalf("want the failed post and its retry, got %d posts", len(c.posts()))
+	}
+	if strings.Contains(logs.String(), "Log export") {
+		t.Fatalf("a retry that worked is not reported: %q", logs.String())
+	}
+}
+
+func TestABatchThatFailsTwiceIsDroppedAndReportedOnce(t *testing.T) {
+	logs := captureLog(t)
+	c := newCollector(t)
+	c.failNextPosts(2)
+	shipper := newTestShipper(t, c)
+
+	shipper.export([]logRecord{{when: time.Now(), severity: 9, text: "INFO", body: "lost"}})
+	if len(c.posts()) != 2 || strings.Count(logs.String(), "Log export failed") != 1 {
+		t.Fatalf("want 2 posts and one warning, got %d posts, log %q", len(c.posts()), logs.String())
+	}
+	shipper.export([]logRecord{{when: time.Now(), severity: 9, text: "INFO", body: "later"}})
+	detached(shipper)
+	if !strings.Contains(logs.String(), "Log export recovered") || len(c.posts()) != 3 {
+		t.Fatalf("want recovery after one more post, got %d posts, log %q", len(c.posts()), logs.String())
+	}
+}
+
 func TestAnUnreachableLogCollectorIsAnExportErrorNotACrash(t *testing.T) {
 	logs := captureLog(t)
 	c := newCollector(t)
