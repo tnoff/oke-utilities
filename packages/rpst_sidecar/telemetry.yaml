@@ -1,6 +1,7 @@
 # Written by hand: this Go service is not covered by the otel-contract pytest plugin, so nothing observes
 # it. `go test` (manifest_test.go) keeps the span and logger names below in step with the code; the rest
-# is the author's word. The log lines Grafana parses are listed in the README ("RPST sidecar").
+# is the author's word. The log lines Grafana parses are listed in the README ("RPST sidecar"). With OTLP_LOGS_ENABLED
+# the same lines are also exported as records (body = the message, severity INFO/WARN/ERROR); the logger below is the scope name.
 component: rpst-sidecar
 doc: ../../docs/telemetry-rpst-sidecar.md
 logs:

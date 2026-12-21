@@ -124,8 +124,10 @@ type Sidecar struct {
 	keyWritten bool
 	// Nil unless tracing is on; a nil tracer makes every span a no-op.
 	tracer *tracer
-	jitter func(float64) float64
-	sleep  func(context.Context, float64)
+	// The span of the latest refresh (nil when tracing is off), so the lines written about its outcome carry its ids.
+	lastRefresh *span
+	jitter      func(float64) float64
+	sleep       func(context.Context, float64)
 }
 
 func newSidecar(cfg Config, key *rsa.PrivateKey, client *http.Client) (*Sidecar, error) {
@@ -146,6 +148,7 @@ func newSidecar(cfg Config, key *rsa.PrivateKey, client *http.Client) (*Sidecar,
 // Fails with an *ExchangeError on an exchange failure, or a filesystem error if the volume is not writable.
 func (s *Sidecar) refreshOnce() (float64, error) {
 	refresh := s.tracer.start(spanRefresh, spanKindInternal, nil)
+	s.lastRefresh = refresh
 	refresh.set("service_account", s.cfg.ServiceAccountName)
 	refresh.set("namespace", s.cfg.PodNamespace)
 	refresh.set("pod", s.cfg.PodName)
@@ -192,7 +195,7 @@ func (s *Sidecar) refresh(parent *span) (float64, string, error) {
 		return 0, "write_failed", err
 	}
 	claims := jwtClaims(rpst)
-	s.audit(claims, jwtClaims(saToken))
+	s.audit(parent, claims, jwtClaims(saToken))
 	if minutes := lifetimeSeconds(claims, s.cfg.ExpMinutes) / 60; minutes > 0 {
 		parent.set("lifetime_minutes", minutes)
 	}
@@ -200,14 +203,15 @@ func (s *Sidecar) refresh(parent *span) (float64, string, error) {
 }
 
 // audit logs one INFO line per successful exchange: which workload got which token. No secrets.
-func (s *Sidecar) audit(rpstClaims, saClaims map[string]any) {
+func (s *Sidecar) audit(under *span, rpstClaims, saClaims map[string]any) {
 	iat, iatOK := number(rpstClaims, "iat")
 	exp, expOK := number(rpstClaims, "exp")
 	lifetime := "unknown"
 	if iatOK && expOK {
 		lifetime = fmt.Sprintf("%.1f", (exp-iat)/60)
 	}
-	logInfo(
+	logInfoIn(
+		under,
 		"rpst issued jti=%s sub=%s namespace=%s pod=%s service_account=%s issued=%s expires=%s lifetime_minutes=%s",
 		claimString(rpstClaims, "jti"),
 		claimString(saClaims, "sub"),
@@ -228,10 +232,10 @@ func (s *Sidecar) run(ctx context.Context) int {
 		if err != nil {
 			failures++
 			delay = s.jitter(math.Min(backoffCap, backoffStart*math.Pow(2, float64(failures-1))))
-			logWarning("RPST exchange failed (attempt %d), retrying in %.1fs: %v", failures, delay, err)
+			logWarningIn(s.lastRefresh, "RPST exchange failed (attempt %d), retrying in %.1fs: %v", failures, delay, err)
 		} else {
 			failures = 0
-			logInfo("Next refresh in %.0fs", delay)
+			logInfoIn(s.lastRefresh, "Next refresh in %.0fs", delay)
 		}
 		s.sleep(ctx, delay)
 	}

@@ -1,7 +1,7 @@
 package main
 
 // Opt-in tracing over OTLP/HTTP with the JSON encoding, standard library only (the sidecar has no
-// dependencies, on purpose). Off unless OTLP_TRACES_ENABLED=true.
+// dependencies, on purpose). Off unless OTLP_TRACES_ENABLED=true. logs.go sends the log lines the same way.
 //
 // Tracing must never affect the exchange it describes: a bad endpoint runs the sidecar untraced with
 // one warning, spans are exported from a worker goroutine, and a full queue drops spans instead of
@@ -64,18 +64,24 @@ type TraceConfig struct {
 // traceConfigFromEnv never fails: tracing is optional, so a bad value is reported by newTracer and
 // leaves the sidecar running untraced.
 func traceConfigFromEnv() TraceConfig {
+	return signalConfigFromEnv("OTLP_TRACES_ENABLED", "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "/v1/traces")
+}
+
+// signalConfigFromEnv reads one signal's settings: its on switch, its own endpoint (used as given) or the
+// shared base endpoint plus the signal's path. The service name and resource attributes are shared.
+func signalConfigFromEnv(enabledVar, endpointVar, path string) TraceConfig {
 	cfg := TraceConfig{
-		Enabled:     strings.ToLower(strings.TrimSpace(getenv("OTLP_TRACES_ENABLED", "false"))) == "true",
+		Enabled:     strings.ToLower(strings.TrimSpace(getenv(enabledVar, "false"))) == "true",
 		ServiceName: strings.TrimSpace(getenv("OTEL_SERVICE_NAME", defaultTraceService)),
 		Resource:    parseResource(getenv("OTEL_RESOURCE_ATTRIBUTES", "")),
 	}
 	if cfg.ServiceName == "" {
 		cfg.ServiceName = defaultTraceService
 	}
-	if full := strings.TrimSpace(getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "")); full != "" {
+	if full := strings.TrimSpace(getenv(endpointVar, "")); full != "" {
 		cfg.Endpoint = full
 	} else if base := strings.TrimSpace(getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")); base != "" {
-		cfg.Endpoint = strings.TrimRight(base, "/") + "/v1/traces"
+		cfg.Endpoint = strings.TrimRight(base, "/") + path
 	}
 	return cfg
 }
@@ -167,16 +173,39 @@ func newTracer(cfg TraceConfig, client *http.Client) (*tracer, string) {
 		return nil, "OTLP_TRACES_ENABLED is true but neither OTEL_EXPORTER_OTLP_ENDPOINT nor " +
 			"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT is set; running without tracing"
 	}
-	parsed, err := url.Parse(cfg.Endpoint)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+	if !httpURL(cfg.Endpoint) {
 		return nil, fmt.Sprintf("the OTLP traces endpoint %q is not an http(s) URL; running without tracing", cfg.Endpoint)
 	}
 	if client == nil {
-		client = &http.Client{
-			Timeout:       exportTimeout,
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		}
+		client = exportClient()
 	}
+	t := &tracer{
+		endpoint: cfg.Endpoint,
+		resource: resourceAttributes(cfg),
+		client:   client,
+		queue:    make(chan *span, traceQueueSize),
+		done:     make(chan struct{}),
+	}
+	go t.run()
+	return t, ""
+}
+
+// httpURL reports whether endpoint is an absolute http(s) URL.
+func httpURL(endpoint string) bool {
+	parsed, err := url.Parse(endpoint)
+	return err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != ""
+}
+
+// exportClient is the HTTP client for OTLP exports: a short timeout, and no following of redirects.
+func exportClient() *http.Client {
+	return &http.Client{
+		Timeout:       exportTimeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+}
+
+// resourceAttributes are the attributes every exported span or record carries, sorted by key.
+func resourceAttributes(cfg TraceConfig) []attribute {
 	resource := map[string]string{"service.name": cfg.ServiceName, "service.version": version}
 	for key, value := range cfg.Resource {
 		if key != "service.name" {
@@ -192,15 +221,7 @@ func newTracer(cfg TraceConfig, client *http.Client) (*tracer, string) {
 	for _, key := range keys {
 		attrs = append(attrs, attribute{key, resource[key]})
 	}
-	t := &tracer{
-		endpoint: cfg.Endpoint,
-		resource: attrs,
-		client:   client,
-		queue:    make(chan *span, traceQueueSize),
-		done:     make(chan struct{}),
-	}
-	go t.run()
-	return t, ""
+	return attrs
 }
 
 func randomHex(n int) string {
@@ -296,16 +317,21 @@ func (t *tracer) export(batch []*span) {
 }
 
 func (t *tracer) post(batch []*span) error {
-	body, err := json.Marshal(t.request(batch))
+	return postJSON(t.client, t.endpoint, t.request(batch))
+}
+
+// postJSON sends one OTLP/HTTP JSON request; anything but a 2xx answer is an error.
+func postJSON(client *http.Client, endpoint string, payload map[string]any) error {
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}
-	request, err := http.NewRequest(http.MethodPost, t.endpoint, bytes.NewReader(body))
+	request, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
 	request.Header.Set("Content-Type", "application/json")
-	response, err := t.client.Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		return err
 	}

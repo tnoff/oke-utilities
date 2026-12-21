@@ -298,7 +298,9 @@ the token endpoint are never followed (the request carries the client secret).
 | `POD_NAME`, `POD_NAMESPACE`, `SERVICE_ACCOUNT_NAME` | No | `unknown` | Downward API values, used in the audit log line and as span attributes |
 | `OTLP_TRACES_ENABLED` | No | `false` | Send spans over OTLP (see "Tracing"). Only the exact value `true`, in any case, turns it on |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | No | | Collector base URL, e.g. `http://otel-collector.monitoring.svc.cluster.local:4318`; spans go to `<it>/v1/traces`. `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is used as given, and wins when both are set |
-| `OTEL_SERVICE_NAME` | No | `rpst-sidecar` | `service.name` of the spans, the same value the log collector gives the sidecar's logs |
+| `OTLP_LOGS_ENABLED` | No | `false` | Also send the log lines over OTLP (see "Log export"). Only the exact value `true`, in any case, turns it on |
+| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | No | | Logs endpoint used as given; otherwise `OTEL_EXPORTER_OTLP_ENDPOINT` + `/v1/logs` |
+| `OTEL_SERVICE_NAME` | No | `rpst-sidecar` | `service.name` of the spans and log records, the same value the log collector gives the sidecar's stdout logs |
 | `OTEL_RESOURCE_ATTRIBUTES` | No | | `key=value,key=value` resource attributes, e.g. `deployment.environment=prod` |
 
 Files written to `OUTPUT_DIR`, mode `0640`, each atomically (temp file in the
@@ -349,6 +351,23 @@ token, the private key or the client secret.
 A refresh happens about every 90 minutes (the default 180 minute lifetime, refreshed at half), so there are
 roughly 16 traces per pod per day. The collector's span metrics expire after 30 minutes without a sample, so
 they are not a way to count exchanges; use the traces to see why one failed, and the log lines below to count.
+
+### Log export
+
+Off by default. With `OTLP_LOGS_ENABLED=true` and a collector endpoint (the same `OTEL_EXPORTER_OTLP_ENDPOINT` as
+tracing; logs go to `<it>/v1/logs`) every log line is also sent as an OTLP log record, by the same standard-library
+JSON exporter. The stdout lines are unchanged, so `kubectl logs` works with or without a collector. A record has
+the right severity (`INFO`, `WARN`, `ERROR`; WARNING is sent as `WARN`, like the Python services' records) and, for
+the lines written about a refresh (`rpst issued`, `Next refresh`, `RPST exchange failed ...`), that refresh span's
+trace and span id when tracing is on too. Its body is the message alone: the `<time> - rpst_sidecar.main - <LEVEL> -`
+prefix of the stdout line is the record's timestamp, severity and scope, so the patterns below match the body
+as well. `--once` flushes before it exits; `--check` never exports. The exporter cannot get in the way of the
+exchange (same rules as tracing: a bad endpoint logs one warning and runs without export, a full queue of 256 records
+drops records, and an export failure is written to stdout only, once, so it is never shipped back into the queue).
+
+**Deploying it:** a pod that ships over OTLP must stop being scraped from stdout, or each line lands in Loki
+twice. The collector's `filelog/rpst-sidecar` receiver matches every pod's `rpst` container, so turn export on for
+all of them, or exclude the pods that ship from that glob.
 
 ### Log lines other things read
 
