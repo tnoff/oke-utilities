@@ -1,1 +1,0 @@
-Added opt-in OTLP log export: with `OTLP_LOGS_ENABLED=true` the log lines are also sent over OTLP (with their span's trace id and a real severity), next to the stdout lines, which stay. Off by default, so behaviour is unchanged without it. The manifest and telemetry page now document the logs.

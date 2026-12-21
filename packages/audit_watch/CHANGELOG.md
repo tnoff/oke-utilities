@@ -5,6 +5,12 @@ All notable changes to `audit-watch` (`packages/audit_watch`) are documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-21
+
+### Changed
+
+- Added opt-in OTLP log export: with `OTLP_LOGS_ENABLED=true` the log lines are also sent over OTLP (with their span's trace id and a real severity), next to the stdout lines, which stay. Off by default, so behaviour is unchanged without it. The manifest and telemetry page now document the logs.
+
 ## [0.2.0] - 2026-12-19
 
 ### Changed
