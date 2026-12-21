@@ -148,8 +148,16 @@ func (l *logShipper) run() {
 	}
 }
 
+// export posts one batch. A failed post is tried once more after exportRetryDelay, and only a second
+// failure is reported (and the batch dropped): the lines are still on stdout, but a sidecar's first lines
+// would otherwise vanish whenever its first request to the collector times out.
 func (l *logShipper) export(batch []logRecord) {
-	err := postJSON(l.client, l.endpoint, l.request(batch))
+	request := l.request(batch)
+	err := postJSON(l.client, l.endpoint, request)
+	if err != nil {
+		time.Sleep(exportRetryDelay)
+		err = postJSON(l.client, l.endpoint, request)
+	}
 	l.mu.Lock()
 	wasFailing := l.failing
 	l.failing = err != nil

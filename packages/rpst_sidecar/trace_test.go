@@ -22,6 +22,8 @@ type collector struct {
 	paths  []string
 	types  []string
 	status int
+	// failNext is how many of the next posts are answered 503 whatever status says (they are still recorded).
+	failNext int
 }
 
 func newCollector(t *testing.T) *collector {
@@ -34,6 +36,10 @@ func newCollector(t *testing.T) *collector {
 		c.paths = append(c.paths, r.URL.Path)
 		c.types = append(c.types, r.Header.Get("Content-Type"))
 		status := c.status
+		if c.failNext > 0 {
+			c.failNext--
+			status = 503
+		}
 		c.mu.Unlock()
 		w.WriteHeader(status)
 	}))
@@ -45,6 +51,12 @@ func (c *collector) setStatus(status int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.status = status
+}
+
+func (c *collector) failNextPosts(n int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.failNext = n
 }
 
 func (c *collector) posts() [][]byte {

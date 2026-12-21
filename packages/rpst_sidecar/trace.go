@@ -48,6 +48,10 @@ var (
 	clock = time.Now
 	// flushTimeout is how long shutdown waits for the queue to drain.
 	flushTimeout = 5 * time.Second
+	// exportRetryDelay is how long a log export waits before its one retry. A pod's first request to the
+	// collector can time out while the pod's network is still being set up (8 of 12 sidecars in the 2026-12-21
+	// rollout, each recovering about 3 seconds later), and a batch that is not retried is lost.
+	exportRetryDelay = 2 * time.Second
 )
 
 // TraceConfig is the tracing part of the configuration. It is read from the same environment

@@ -1,0 +1,1 @@
+A log export that fails is retried once after 2 seconds before the batch is dropped. A pod's first request to the collector can time out while its network is still coming up, and the batch holding its first lines (`Initializing`, `Log export is on`) was lost; it happened in 8 of 12 sidecars when every pod restarted at once.

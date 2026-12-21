@@ -17,6 +17,8 @@ import (
 // TestMain keeps log lines out of the test output; captureLog collects them where a test checks them.
 func TestMain(m *testing.M) {
 	logOut = io.Discard
+	// A log export retries once after this delay; tests do not wait for it.
+	exportRetryDelay = 0
 	os.Exit(m.Run())
 }
 
