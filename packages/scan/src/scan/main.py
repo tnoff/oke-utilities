@@ -41,11 +41,11 @@ def send_scan_metrics(metric_provider: Metrics, scan_results: CompleteScanResult
             'image': scan.image.repo_name,
             'severity': 'high',
         })
-        metric_provider.scan_failed.set(0, {'image': scan.image.repo_name})
+        metric_provider.scan_total.set(0, {'image': scan.image.repo_name, 'severity': 'failed'})
     # Set after the successes so an image with both a failed and a successful tag
     # (same repo_name) reads as failed
     for image in scan_results.failed_images:
-        metric_provider.scan_failed.set(1, {'image': image.repo_name})
+        metric_provider.scan_total.set(1, {'image': image.repo_name, 'severity': 'failed'})
 
 def parse_extra_images(references: list[str]) -> Tuple[set[Image], int]:
     '''Build Images from SCAN_EXTRA_IMAGES entries, returning the images and a count of bad entries.
