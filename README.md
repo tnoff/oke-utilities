@@ -253,7 +253,8 @@ the pod's own ServiceAccount and overwrites the hosted object if it differs.
 | `OCI_CONFIG_FILE` / `OCI_PROFILE` | No | `~/.oci/config` / `DEFAULT` | The publisher bot's OCI config (its API key) |
 | `REQUEST_TIMEOUT` | No | `15` | Seconds for the API server call |
 | `DRY_RUN` | No | `false` | Log what would change, write nothing |
-| `OTLP_TRACES_ENABLED` | No | `false` | Export spans over OTLP (the pass, the key-set fetch and the hosted read and write; documented on its telemetry page). Logs stay on stdout |
+| `OTLP_LOGS_ENABLED` | No | `false` | Also export the log lines over OTLP (each carries its span's trace id). They always go to stdout too |
+| `OTLP_TRACES_ENABLED` | No | `false` | Export spans over OTLP (the pass, the key-set fetch and the hosted read and write; documented on its telemetry page) |
 
 Safety rules, all enforced before anything is written:
 
@@ -489,7 +490,8 @@ used for the one read above and nothing else.
 | `LAG_MINUTES` | No | `5` | The span ends this long before now, so events have reached the Audit service |
 | `KNOWN_WRITE_EVENTS` | No | `UpdateInternalVnic,UpdateNetworkLoadBalancer` | Write operations resource principals normally perform |
 | `OKE_SERVICE_CIDRS` | No | empty | Comma-separated CIDRs the OKE service calls from; `LaunchInstance`/`TerminateInstance` from them (a node being replaced) are not reported. Empty excuses nothing |
-| `OTLP_TRACES_ENABLED` | No | `false` | Export spans over OTLP (the run, the compartment listing and each compartment's Audit query; documented on its telemetry page). Logs stay on stdout |
+| `OTLP_LOGS_ENABLED` | No | `false` | Also export the log lines over OTLP (each carries its span's trace id). They always go to stdout too |
+| `OTLP_TRACES_ENABLED` | No | `false` | Export spans over OTLP (the run, the compartment listing and each compartment's Audit query; documented on its telemetry page) |
 
 Exit code 0 when the span was audited (flags are alerts, not failures), 1 when it could not
 be, so a broken watcher fails its Job.

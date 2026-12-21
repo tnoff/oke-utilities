@@ -1,8 +1,12 @@
 doc: ../../docs/telemetry-jwks-publisher.md
-ignore:
-  loggers:
-  - jwks_publisher
-logs: {}
+logs:
+  jwks_publisher.main:
+    fields: {}
+    levels:
+    - DEBUG
+    - ERROR
+    - INFO
+    - WARNING
 metrics: {}
 service: jwks-publisher
 spans:
