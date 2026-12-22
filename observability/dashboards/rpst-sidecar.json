@@ -7,7 +7,7 @@
   ],
   "editable": true,
   "graphTooltip": 0,
-  "description": "The rpst sidecar that exchanges a pod's ServiceAccount token for an OCI resource principal (tnoff/terraform#191), in about 20 pods. Built from its logs only: tracing is off (OTLP_TRACES_ENABLED), so there are no span panels yet; add them when it is turned on. The 'canary age' view is kube-state data and stays on the Workload Federation dashboard in tnoff/docker-apps.",
+  "description": "The rpst sidecar that exchanges a pod's ServiceAccount token for an OCI resource principal (tnoff/terraform#191), in about 20 pods: span success rate, exchange duration, error spans and its logs. The 'canary age' view is kube-state data and stays on the Workload Federation dashboard in tnoff/docker-apps.",
   "refresh": "",
   "schemaVersion": 42,
   "time": {
@@ -38,6 +38,77 @@
   "panels": [
     {
       "type": "stat",
+      "title": "Span success rate",
+      "description": "Share of the sidecars' spans that did not end in error over the selected range (span metrics). Each pod refreshes about every 90 minutes, so this is a ratio of increases over the whole range, not a 5m rate.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.95
+              },
+              {
+                "color": "green",
+                "value": 0.99
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "min": 0,
+          "max": 1,
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "range": true,
+          "expr": "sum(increase(traces_span_metrics_calls{service_name=\"rpst-sidecar\", status_code!=\"STATUS_CODE_ERROR\"}[$__range])) / sum(increase(traces_span_metrics_calls{service_name=\"rpst-sidecar\"}[$__range]))",
+          "legendFormat": "success rate"
+        }
+      ],
+      "id": 1
+    },
+    {
+      "type": "stat",
       "title": "Exchange failures (1h)",
       "description": "Failed token exchanges in the last hour (log lines 'RPST exchange failed ...'). One failed attempt is retried with backoff; the RPST Exchange Failing alert fires from attempt 8.",
       "datasource": {
@@ -45,9 +116,9 @@
         "uid": "P8E80F9AEF21F6940"
       },
       "gridPos": {
-        "x": 0,
+        "x": 6,
         "y": 0,
-        "w": 8,
+        "w": 6,
         "h": 6
       },
       "fieldConfig": {
@@ -97,7 +168,7 @@
           "queryType": "instant"
         }
       ],
-      "id": 1
+      "id": 2
     },
     {
       "type": "stat",
@@ -108,9 +179,9 @@
         "uid": "P8E80F9AEF21F6940"
       },
       "gridPos": {
-        "x": 8,
+        "x": 12,
         "y": 0,
-        "w": 8,
+        "w": 6,
         "h": 6
       },
       "fieldConfig": {
@@ -156,7 +227,7 @@
           "queryType": "instant"
         }
       ],
-      "id": 2
+      "id": 3
     },
     {
       "type": "stat",
@@ -167,9 +238,9 @@
         "uid": "P8E80F9AEF21F6940"
       },
       "gridPos": {
-        "x": 16,
+        "x": 18,
         "y": 0,
-        "w": 8,
+        "w": 6,
         "h": 6
       },
       "fieldConfig": {
@@ -219,7 +290,7 @@
           "queryType": "instant"
         }
       ],
-      "id": 3
+      "id": 4
     },
     {
       "type": "timeseries",
@@ -269,7 +340,7 @@
           "legendFormat": "{{sa}}"
         }
       ],
-      "id": 4
+      "id": 5
     },
     {
       "type": "timeseries",
@@ -323,7 +394,103 @@
           "legendFormat": "failures"
         }
       ],
-      "id": 5
+      "id": 6
+    },
+    {
+      "type": "timeseries",
+      "title": "Exchange duration (p50 / p95)",
+      "description": "How long the token exchange with OCI takes, from the rpst_sidecar.exchange span metrics (milliseconds), over 3 hour windows because each pod refreshes about every 90 minutes. A failing exchange is retried with backoff, which shows in the refresh span but not here.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "range": true,
+          "expr": "histogram_quantile(0.5, sum by (le) (increase(traces_span_metrics_duration_bucket{service_name=\"rpst-sidecar\", span_name=\"rpst_sidecar.exchange\"}[3h])))",
+          "legendFormat": "p50"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "range": true,
+          "expr": "histogram_quantile(0.95, sum by (le) (increase(traces_span_metrics_duration_bucket{service_name=\"rpst-sidecar\", span_name=\"rpst_sidecar.exchange\"}[3h])))",
+          "legendFormat": "p95"
+        }
+      ],
+      "id": 7
+    },
+    {
+      "type": "table",
+      "title": "Error Spans",
+      "description": "Spans from the rpst sidecars that ended in error (Tempo): a refresh whose exchange with OCI failed.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"rpst-sidecar\" && status=error}",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ],
+      "id": 8
     },
     {
       "type": "logs",
@@ -335,7 +502,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 22,
         "w": 12,
         "h": 10
       },
@@ -355,7 +522,7 @@
           "queryType": "range"
         }
       ],
-      "id": 6
+      "id": 9
     },
     {
       "type": "logs",
@@ -367,7 +534,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 14,
+        "y": 22,
         "w": 12,
         "h": 10
       },
@@ -387,7 +554,7 @@
           "queryType": "range"
         }
       ],
-      "id": 7
+      "id": 10
     }
   ]
 }
