@@ -1,1 +1,0 @@
-A span export that fails is retried once after 2 seconds before the batch is dropped, as log export already was. A pod's first request to the collector can time out while its network is still coming up, which would have dropped the first refresh span once tracing is turned on. The retry code is shared by the log and span exporters.
