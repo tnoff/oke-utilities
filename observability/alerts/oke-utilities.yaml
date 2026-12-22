@@ -756,7 +756,7 @@ spec:
       annotations:
         summary: JWKS Publisher has emitted no spans
         description: >-
-          No span from jwks-publisher reached the span metrics in the last an hour; it runs every 10 minutes. Either it is not running (see its stale alert, which reads kube-state), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the JWKS Publisher dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
+          No span from jwks-publisher reached the span metrics in the last hour; it runs every 10 minutes. Either it is not running (see its stale alert, which reads kube-state), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the JWKS Publisher dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
       data:
         - refId: A
           datasourceUid: mimir
@@ -793,7 +793,7 @@ spec:
       annotations:
         summary: Audit Watch has emitted no spans
         description: >-
-          No span from audit-watch reached the span metrics in the last an hour; it runs every 10 minutes. Either it is not running (see its stale alert, which reads kube-state), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the Audit Watch dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
+          No span from audit-watch reached the span metrics in the last hour; it runs every 10 minutes. Either it is not running (see its stale alert, which reads kube-state), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the Audit Watch dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
       data:
         - refId: A
           datasourceUid: mimir
@@ -830,7 +830,7 @@ spec:
       annotations:
         summary: OCIR Cleanup has emitted no spans
         description: >-
-          No span from ocir-cleanup-cronjob reached the span metrics in the last an hour; it runs every 20 minutes. Either it is not running (see its stale alert, which reads kube-state), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the OCIR Cleanup dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
+          No span from ocir-cleanup-cronjob reached the span metrics in the last hour; it runs every 20 minutes. Either it is not running (see its stale alert, which reads kube-state), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the OCIR Cleanup dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
       data:
         - refId: A
           datasourceUid: mimir

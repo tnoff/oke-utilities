@@ -196,7 +196,7 @@ jobs:
           python-version: '3.13'
 
       - name: Install observability-lint
-        run: pip install "git+https://github.com/tnoff/observability-lint@v0.6.0"
+        run: pip install "git+https://github.com/tnoff/observability-lint@v0.7.0"
 
       - name: Lint
         run: observability-lint check .
