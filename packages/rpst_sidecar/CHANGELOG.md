@@ -5,6 +5,12 @@ All notable changes to `rpst-sidecar` (`packages/rpst_sidecar`) are documented i
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.2] - 2026-12-22
+
+### Changed
+
+- A span export that fails is retried once after 2 seconds before the batch is dropped, as log export already was. A pod's first request to the collector can time out while its network is still coming up, which would have dropped the first refresh span once tracing is turned on. The retry code is shared by the log and span exporters.
+
 ## [0.5.1] - 2026-12-21
 
 ### Changed

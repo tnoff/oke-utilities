@@ -152,12 +152,7 @@ func (l *logShipper) run() {
 // failure is reported (and the batch dropped): the lines are still on stdout, but a sidecar's first lines
 // would otherwise vanish whenever its first request to the collector times out.
 func (l *logShipper) export(batch []logRecord) {
-	request := l.request(batch)
-	err := postJSON(l.client, l.endpoint, request)
-	if err != nil {
-		time.Sleep(exportRetryDelay)
-		err = postJSON(l.client, l.endpoint, request)
-	}
+	err := postWithRetry(l.client, l.endpoint, l.request(batch))
 	l.mu.Lock()
 	wasFailing := l.failing
 	l.failing = err != nil

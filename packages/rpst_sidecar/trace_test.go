@@ -464,6 +464,43 @@ func TestACollectorThatIsDownIsLoggedOnceAndNeverBreaksTheRefresh(t *testing.T) 
 	}
 }
 
+func TestAFailedSpanPostIsRetriedOnceAndTheBatchIsDeliveredWithoutAWarning(t *testing.T) {
+	logs := captureLog(t)
+	c := newCollector(t)
+	c.failNextPosts(1)
+	sidecar, _, _ := newTestSidecar(t, ok(rpstFor("a", testNow, testNow+3600)))
+	tracing := newTestTracer(t, c)
+	sidecar.tracer = tracing
+
+	if _, err := sidecar.refreshOnce(); err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+	tracing.export(nil)
+
+	if len(c.posts()) != 2 {
+		t.Fatalf("want the failed post and its retry, got %d posts", len(c.posts()))
+	}
+	if strings.Contains(logs.String(), "Span export") {
+		t.Fatalf("a retry that worked is not reported: %q", logs.String())
+	}
+}
+
+func TestASpanBatchThatFailsTwiceIsReportedOnceAndTheNextOneRecovers(t *testing.T) {
+	logs := captureLog(t)
+	c := newCollector(t)
+	c.failNextPosts(2)
+	tracing := newTestTracer(t, c)
+
+	tracing.export(nil)
+	if len(c.posts()) != 2 || strings.Count(logs.String(), "Span export failed") != 1 {
+		t.Fatalf("want 2 posts and one warning, got %d posts, log %q", len(c.posts()), logs.String())
+	}
+	tracing.export(nil)
+	if !strings.Contains(logs.String(), "Span export recovered") || len(c.posts()) != 3 {
+		t.Fatalf("want recovery after one more post, got %d posts, log %q", len(c.posts()), logs.String())
+	}
+}
+
 func TestAnUnreachableCollectorIsAnExportErrorNotACrash(t *testing.T) {
 	logs := captureLog(t)
 	c := newCollector(t)
