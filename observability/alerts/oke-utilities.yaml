@@ -704,3 +704,43 @@ spec:
                 query: {params: [C]}
                 reducer: {type: last, params: []}
                 type: query
+    - uid: oke-utilities-rpst-span-success
+      title: RPST Sidecar Span Success Rate Low
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      annotations:
+        summary: RPST Sidecar spans are failing
+        description: >-
+          Fewer than 99% of the rpst sidecars' spans ended without error over the last 30 minutes: a refresh whose token exchange with OCI failed. Check the Error Spans and Warnings and errors panels on the RPST Sidecar dashboard, or in Tempo: {resource.service.name="rpst-sidecar" && status=error}. RPST Exchange Failing is the louder alert for a pod that keeps failing.
+      data:
+        - refId: A
+          datasourceUid: mimir
+          relativeTimeRange: {from: 1800, to: 0}
+          model:
+            refId: A
+            datasource: {type: prometheus, uid: mimir}
+            editorMode: code
+            instant: true
+            range: false
+            expr: >-
+              sum(increase(traces_span_metrics_calls{service_name="rpst-sidecar",
+              status_code!="STATUS_CODE_ERROR"}[30m])) /
+              sum(increase(traces_span_metrics_calls{service_name="rpst-sidecar"}[30m]))
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: lt, params: [0.99]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query

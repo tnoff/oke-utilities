@@ -325,7 +325,7 @@ Grafana dashboards and alert rules for jwks-publisher, audit-watch, ocir-cleanup
 - A query on span metrics must name a span some `telemetry.yaml` declares (`observability-lint check .`, run in CI). Span metrics' `service_name` is the manifest's `service`, which for ocir_cleanup is `ocir-cleanup-cronjob`.
 - Span-metric duration buckets stop at 15 s: a run longer than that (ocir-cleanup takes minutes) reads as 15 s, so its dashboard takes durations from Tempo.
 - The scanner runs once a day and the secret-age exporter once an hour, but span metrics expire 30 minutes after the last span, so their span panels use `$__range` (the scanner's dashboard defaults to 7 days) and the span-success rules look back 30 minutes and fire while the failed run is still in the window. The `*-stale` rules cover a run that never happened. The secret-age exporter has no log shipping, so its dashboard has no logs panel.
-- The rpst sidecar's dashboard has no span panels because tracing is off (`OTLP_TRACES_ENABLED`); add them when it is turned on.
+- The rpst sidecar's spans (`rpst_sidecar.refresh`, `rpst_sidecar.exchange`) exist since tracing was turned on in docker-apps (`OTLP_TRACES_ENABLED`, tnoff/docker-apps#2459). Each pod refreshes about every 90 minutes, so panels over spans use long windows (3h), not 5m rates.
 - Alert rule uids are `oke-utilities-<name>` and at most 40 bytes (the CRD rejects longer ones; Flux's dry-run is the first place that shows it). Do not reuse the old uids that are tombstoned in docker-apps' `rules.yaml`.
 - New dashboards default to no auto-refresh.
 
