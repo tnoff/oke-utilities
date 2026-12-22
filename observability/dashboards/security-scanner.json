@@ -42,7 +42,7 @@
         "type": "prometheus",
         "uid": "mimir"
       },
-      "description": "Images whose scan failed in the most recent run (image_scan{severity=\"failed\"} == 1). Non-zero also means the Job exited 1 and shows Failed.",
+      "description": "Images whose scan failed in the most recent run (image_scan{severity=\"failed\"} == 1). Non-zero also means the Job exited 1 and shows Failed. One value per image: the scanner's gauge carries the pod's instance label, so two runs inside the 26 hour look-back (the daily one plus a post-deploy run) would otherwise be counted twice; where they differ the higher value is shown.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -93,7 +93,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "sum(last_over_time(image_scan{severity=\"failed\"}[26h])) or vector(0)",
+          "expr": "sum(max by (image) (last_over_time(image_scan{severity=\"failed\"}[26h]))) or vector(0)",
           "instant": true,
           "range": false,
           "refId": "A"
@@ -107,7 +107,7 @@
         "type": "prometheus",
         "uid": "mimir"
       },
-      "description": "Images with an image_scan{severity=\"failed\"} series in the last run, failed or not.",
+      "description": "Images with an image_scan{severity=\"failed\"} series in the last run, failed or not. One value per image: the scanner's gauge carries the pod's instance label, so two runs inside the 26 hour look-back (the daily one plus a post-deploy run) would otherwise be counted twice; where they differ the higher value is shown.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -154,7 +154,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "count(last_over_time(image_scan{severity=\"failed\"}[26h])) or vector(0)",
+          "expr": "count(max by (image) (last_over_time(image_scan{severity=\"failed\"}[26h]))) or vector(0)",
           "instant": true,
           "range": false,
           "refId": "A"
@@ -168,7 +168,7 @@
         "type": "prometheus",
         "uid": "mimir"
       },
-      "description": "Sum of critical vulnerabilities across scanned images, last run.",
+      "description": "Sum of critical vulnerabilities across scanned images, last run. One value per image: the scanner's gauge carries the pod's instance label, so two runs inside the 26 hour look-back (the daily one plus a post-deploy run) would otherwise be counted twice; where they differ the higher value is shown.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -219,7 +219,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "sum(last_over_time(image_scan{severity=\"critical\"}[26h])) or vector(0)",
+          "expr": "sum(max by (image) (last_over_time(image_scan{severity=\"critical\"}[26h]))) or vector(0)",
           "instant": true,
           "range": false,
           "refId": "A"
@@ -233,7 +233,7 @@
         "type": "prometheus",
         "uid": "mimir"
       },
-      "description": "Sum of high vulnerabilities across scanned images, last run.",
+      "description": "Sum of high vulnerabilities across scanned images, last run. One value per image: the scanner's gauge carries the pod's instance label, so two runs inside the 26 hour look-back (the daily one plus a post-deploy run) would otherwise be counted twice; where they differ the higher value is shown.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -280,7 +280,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "sum(last_over_time(image_scan{severity=\"high\"}[26h])) or vector(0)",
+          "expr": "sum(max by (image) (last_over_time(image_scan{severity=\"high\"}[26h]))) or vector(0)",
           "instant": true,
           "range": false,
           "refId": "A"
@@ -426,7 +426,7 @@
         "type": "prometheus",
         "uid": "mimir"
       },
-      "description": "Images whose scan failed in the last run. Empty means every scan succeeded. An unparseable SCAN_EXTRA_IMAGES entry has no image label, so it is not counted here or in the Failed scans stat; it only shows in the Job's exit code and the logs panel.",
+      "description": "Images whose scan failed in the last run. Empty means every scan succeeded. An unparseable SCAN_EXTRA_IMAGES entry has no image label, so it is not counted here or in the Failed scans stat; it only shows in the Job's exit code and the logs panel. One value per image: the scanner's gauge carries the pod's instance label, so two runs inside the 26 hour look-back (the daily one plus a post-deploy run) would otherwise be counted twice; where they differ the higher value is shown.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -471,7 +471,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "last_over_time(image_scan{severity=\"failed\"}[26h]) == 1",
+          "expr": "max by (image) (last_over_time(image_scan{severity=\"failed\"}[26h])) == 1",
           "format": "table",
           "instant": true,
           "range": false,
@@ -504,7 +504,7 @@
         "type": "prometheus",
         "uid": "mimir"
       },
-      "description": "Critical and high counts per image from the last run.",
+      "description": "Critical and high counts per image from the last run. One value per image: the scanner's gauge carries the pod's instance label, so two runs inside the 26 hour look-back (the daily one plus a post-deploy run) would otherwise be counted twice; where they differ the higher value is shown.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -554,7 +554,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "last_over_time(image_scan{severity=\"critical\"}[26h])",
+          "expr": "max by (image) (last_over_time(image_scan{severity=\"critical\"}[26h]))",
           "format": "table",
           "instant": true,
           "range": false,
