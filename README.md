@@ -347,7 +347,9 @@ The OTLP exporter is hand-written (OTLP over HTTP with the JSON encoding, `Conte
 so the binary stays standard-library only. `OTEL_EXPORTER_OTLP_PROTOCOL` is not read: it is always JSON.
 Tracing cannot get in the way of the exchange: a missing or malformed endpoint logs one warning and runs without
 tracing, spans are posted from a background goroutine with a 3 second timeout, a full queue (64 spans) drops spans
-instead of waiting, and a collector that is down is logged once until it recovers. Spans never contain the
+instead of waiting, a batch whose post fails is tried once more after 2 seconds (a pod's first request to the
+collector can time out while its network is coming up) and only a second failure drops it, and a collector that is
+down is logged once until it recovers. Spans never contain the
 token, the private key or the client secret.
 
 A refresh happens about every 90 minutes (the default 180 minute lifetime, refreshed at half), so there are

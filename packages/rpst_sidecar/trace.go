@@ -48,7 +48,7 @@ var (
 	clock = time.Now
 	// flushTimeout is how long shutdown waits for the queue to drain.
 	flushTimeout = 5 * time.Second
-	// exportRetryDelay is how long a log export waits before its one retry. A pod's first request to the
+	// exportRetryDelay is how long a log or span export waits before its one retry. A pod's first request to the
 	// collector can time out while the pod's network is still being set up (8 of 12 sidecars in the 2026-12-21
 	// rollout, each recovering about 3 seconds later), and a batch that is not retried is lost.
 	exportRetryDelay = 2 * time.Second
@@ -321,7 +321,18 @@ func (t *tracer) export(batch []*span) {
 }
 
 func (t *tracer) post(batch []*span) error {
-	return postJSON(t.client, t.endpoint, t.request(batch))
+	return postWithRetry(t.client, t.endpoint, t.request(batch))
+}
+
+// postWithRetry is postJSON with one more try, exportRetryDelay after a failure. The same request body is sent
+// again, so a retry that works delivers exactly what the first try would have.
+func postWithRetry(client *http.Client, endpoint string, payload map[string]any) error {
+	err := postJSON(client, endpoint, payload)
+	if err != nil {
+		time.Sleep(exportRetryDelay)
+		err = postJSON(client, endpoint, payload)
+	}
+	return err
 }
 
 // postJSON sends one OTLP/HTTP JSON request; anything but a 2xx answer is an error.
