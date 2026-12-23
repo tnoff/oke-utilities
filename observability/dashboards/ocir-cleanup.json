@@ -7,7 +7,7 @@
   ],
   "editable": true,
   "graphTooltip": 0,
-  "description": "Health of the ocir-cleanup CronJob, which deletes old images and unreferenced manifests from OCIR: span success rate, run outcomes and durations, per-step p95 (orphan scan, recommend, delete), error spans and its logs. Its service name in telemetry is ocir-cleanup-cronjob. The OCIR Cleanup Stale alert stays in tnoff/docker-apps (it reads kube-state).",
+  "description": "Health of the ocir-cleanup CronJob, which deletes old images and unreferenced manifests from OCIR: span success rate, run outcomes and durations, per-step p95 (orphan scan, recommend, delete), error spans and its logs. Its service name in telemetry is ocir-cleanup-cronjob. A run that stops happening is the OCIR Cleanup Spans Missing alert's job.",
   "refresh": "",
   "schemaVersion": 42,
   "time": {
