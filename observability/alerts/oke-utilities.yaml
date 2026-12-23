@@ -33,6 +33,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-jwks-publisher
+        __panelId__: "2"
         summary: The hosted JWKS key set was replaced by the publisher
         description: >-
           The publisher found the public key set different from the cluster's in the last 15 minutes and replaced it. Expected after a cluster signing-key rotation; otherwise something wrote the bucket (anyone who can write it can mint ServiceAccount identities). Check the log line's added/removed kids, the bucket's object versions and audit events.
@@ -73,6 +75,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-rpst-sidecar
+        __panelId__: "6"
         summary: An rpst sidecar cannot exchange its ServiceAccount token
         description: >-
           A sidecar has failed 8+ times in a row in the last 10 minutes. Its workload keeps the old token until it expires (up to 3h), then loses OCI access. Read the sidecar log line for the HTTP status: 401 usually means the JWKS or the trust (see docs/k8s-workload-federation.md in terraform-admin, failure table), 400 the trust or exchange app, a timeout the network.
@@ -112,6 +116,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-audit-watch
+        __panelId__: "2"
         summary: A resource principal was refused, or wrote something unexpected
         description: >-
           audit-watch found an OCI Audit event from a resource principal that was DENIED (status 404 NotAuthorizedOrNotFound, 401 or 403) or an UNEXPECTED_WRITE (not a read, not a known OKE write) in the last 15 minutes. Read the warning line in Loki (service_name audit-watch) for the operation, status, source IP and HTTP method. Events from resource principals carry no principal name: match the IP to a pod (kubectl get pods -A -o wide). A denial from a federated workload usually means a policy was removed or the workload asks for more than its grant; a write from an IP that is not an OKE service is worth investigating. Add a legitimate write to KNOWN_WRITE_EVENTS on the CronJob.
@@ -149,6 +155,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-secret-age
+        __panelId__: "1"
         summary: '{{ $labels.source }} secret {{ $labels.name }} was last rotated {{ $value | humanize }} days ago'
         description: Last rotated more than 180 days ago (source {{ $labels.source }}, namespace {{ $labels.namespace }}). Rotate it and record the date (terraform annotation, vault version or credential creation); runbooks/secret-rotation.md has the steps per source. Age is time() minus secret_last_rotated_timestamp_seconds from the secret-age-exporter in security-scanner.
       data:
@@ -207,6 +215,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-secret-age
+        __panelId__: "2"
         summary: '{{ $labels.source }} secret {{ $labels.name }} was last rotated {{ $value | humanize }} days ago'
         description: A yearly credential (GitHub App key) last rotated more than 365 days ago (source {{ $labels.source }}, namespace {{ $labels.namespace }}). Rotate it; runbooks/secret-rotation.md has the steps.
       data:
@@ -265,6 +275,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-secret-age
+        __panelId__: "3"
         summary: '{{ $labels.source }} secret {{ $labels.name }} expires in {{ $value | humanize }} days'
         description: 'A provider-enforced expiry (the secret-age-tracker.tnoff/expires-at annotation) is less than 30 days away or already past (negative value). Renew it before it lapses: an expired Flux deploy token, for example, stops reconciliation.'
       data:
@@ -323,6 +335,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-secret-age
+        __panelId__: "4"
         summary: '{{ $labels.source }} secret {{ $labels.name }} has no recorded rotation date'
         description: The secret still carries the 'unknown' sentinel in secret-age-tracker.tnoff/last-rotated, so its age cannot be tracked and Secret Rotation Overdue cannot see it. Set the annotation to a date on its next rotation. Fires after 7 days so a freshly seeded secret has time to get its first rotation.
       data:
@@ -381,6 +395,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-secret-age
+        __panelId__: "6"
         summary: A secret-age-exporter reader failed in the last hour
         description: A secret_age.reader span ended in error (OCI IAM, the OCI Vault or the Kubernetes Secret reader). That reader's secrets keep their last values, so the age alerts keep working on stale data and a rotation will not show until it recovers. Find the reader in Tempo (service secret-age-exporter, span secret_age.reader, status error); the span metrics do not carry the reader name. Span metrics expire 30 minutes after a pass and the exporter runs hourly, so this looks back 75 minutes and stays up while the failure repeats.
       data:
@@ -439,6 +455,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-secret-age
+        __panelId__: "7"
         summary: secret-age-exporter has stopped exporting secret ages
         description: No secret_last_rotated_timestamp_seconds sample in 15 minutes, though the exporter re-exports every minute. Check the secret-age-exporter Deployment in security-scanner (pod crash-looping or Pending, otel.access label, the image on secret_age >= 0.6.0 with SECRET_AGE_REFRESH_SECONDS set) and the collector. While it is silent no secret age alert can fire.
       data:
@@ -499,6 +517,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-security-scanner
+        __panelId__: "5"
         summary: the security scanner spans are failing
         description: >-
           Fewer than 99% of the security scanner's spans ended without error over the last 30 minutes. A failed image scan, Trivy DB update, discovery or Discord post. Check the Error Spans and Warnings and errors panels on the Security Scanner dashboard, or in Tempo: {resource.service.name="security-scanner" && status=error}. A missed run is Security Scanner Stale's job.
@@ -542,6 +562,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-secret-age
+        __panelId__: "5"
         summary: the secret-age exporter spans are failing
         description: >-
           Fewer than 99% of the secret-age exporter's spans ended without error over the last 30 minutes. A reader (OCI IAM, the OCI Vault or the Kubernetes Secret reader) or the report failed; that reader's secrets keep their last values, so the age alerts run on stale data. Check the Error Spans panel on the Secret Age dashboard, or in Tempo: {resource.service.name="secret-age-exporter" && status=error}. Secret Age Exporter Silent covers an exporter that stopped.
@@ -586,6 +608,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-jwks-publisher
+        __panelId__: "1"
         summary: JWKS Publisher spans are failing
         description: >-
           Fewer than 99% of JWKS Publisher's spans ended without error over the last 30 minutes. The publisher's spans include a failed read, live fetch or write. While runs fail the hosted key set is not being kept in step with the cluster's. Check the Error Spans and Warnings and errors panels on the JWKS Publisher dashboard, or in Tempo: {resource.service.name="jwks-publisher" && status=error}. A stopped CronJob is JWKS Publisher Stale's job.
@@ -630,6 +654,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-audit-watch
+        __panelId__: "1"
         summary: Audit Watch spans are failing
         description: >-
           Fewer than 99% of Audit Watch's spans ended without error over the last 30 minutes. An audit-watch span ended in error: listing the audit log, listing compartments or looking up the control-plane. While it fails, refused calls and unexpected writes by resource principals go unseen (Audit Watch Flagged cannot fire). Check the Error Spans and Warnings and errors panels on the Audit Watch dashboard, or in Tempo: {resource.service.name="audit-watch" && status=error}. A stopped CronJob is Audit Watch Stale's job.
@@ -674,6 +700,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-ocir-cleanup
+        __panelId__: "1"
         summary: OCIR Cleanup spans are failing
         description: >-
           Fewer than 99% of OCIR Cleanup's spans ended without error over the last 30 minutes. An ocir-cleanup span ended in error: discovering what the cluster runs, the orphan scan, the recommendation or a delete. Check the Error Spans and Warnings and errors panels on the OCIR Cleanup dashboard, or in Tempo: {resource.service.name="ocir-cleanup-cronjob" && status=error}. A stopped CronJob is OCIR Cleanup Stale's job.
@@ -714,6 +742,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-rpst-sidecar
+        __panelId__: "1"
         summary: RPST Sidecar spans are failing
         description: >-
           Fewer than 99% of the rpst sidecars' spans ended without error over the last 30 minutes: a refresh whose token exchange with OCI failed. Check the Error Spans and Warnings and errors panels on the RPST Sidecar dashboard, or in Tempo: {resource.service.name="rpst-sidecar" && status=error}. RPST Exchange Failing is the louder alert for a pod that keeps failing.
@@ -754,6 +784,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-jwks-publisher
+        __panelId__: "3"
         summary: JWKS Publisher has emitted no spans
         description: >-
           No span from jwks-publisher reached the span metrics in the last hour; it runs every 10 minutes. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the JWKS Publisher dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
@@ -791,6 +823,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-audit-watch
+        __panelId__: "3"
         summary: Audit Watch has emitted no spans
         description: >-
           No span from audit-watch reached the span metrics in the last hour; it runs every 10 minutes. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the Audit Watch dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
@@ -828,6 +862,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-ocir-cleanup
+        __panelId__: "3"
         summary: OCIR Cleanup has emitted no spans
         description: >-
           No span from ocir-cleanup-cronjob reached the span metrics in the last hour; it runs every 20 minutes. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the OCIR Cleanup dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
@@ -865,6 +901,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-security-scanner
+        __panelId__: "9"
         summary: Security Scanner has emitted no spans
         description: >-
           No span from security-scanner reached the span metrics in the last 36 hours; it runs once a day. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the Security Scanner dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
@@ -902,6 +940,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-secret-age
+        __panelId__: "6"
         summary: Secret Age Exporter has emitted no spans
         description: >-
           No span from secret-age-exporter reached the span metrics in the last 3 hours; it runs once an hour. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the Secret Age dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
@@ -939,6 +979,8 @@ spec:
       notificationSettings:
         receiver: Discord
       annotations:
+        __dashboardUid__: oke-rpst-sidecar
+        __panelId__: "7"
         summary: RPST Sidecar has emitted no spans
         description: >-
           No span from rpst-sidecar reached the span metrics in the last 3 hours; it runs about every 90 minutes in each pod. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the RPST Sidecar dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
