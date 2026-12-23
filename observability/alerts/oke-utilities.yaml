@@ -1,7 +1,7 @@
 # The alert rules of the apps in this repo, moved from tnoff/docker-apps (monitoring/grafana/rules.yaml) except the
 # span-success-rate and spans-absent ones, which are new. A *-spans-absent rule fires when an app has emitted no spans for longer
 # than its cadence (absent_over_time reads Mimir's history, which outlives the 30 minute series expiry); no data is the healthy case there. The log-based rules match log lines (the apps ship them over OTLP), selected by service_name, which replaces the old namespace
-# selector and the raw stdout stream. The *-stale rules stay in docker-apps: they read kube-state metrics.
+# selector and the raw stdout stream. The stale rules of the ocir-cleanup, security-scanner, jwks-publisher and audit-watch CronJobs were removed from docker-apps once the spans-absent rules here existed; rpst-canary-stale stays there (it reads kube-state).
 #
 # The uids are new on purpose (<repo>-<name>), not the old jwks-hosted-key-set-changed / rpst-exchange-failing /
 # audit-watch-flagged. A uid that exists as a file-provisioned rule cannot be created through the API, and a
@@ -576,7 +576,7 @@ spec:
     # Span success rate of the JWKS Publisher CronJob, from the collector's span metrics. The jobs run every 10 minutes (about 9 spans in 30 minutes), and span metrics
     # expire 30 minutes after the last span, so the window is 30m. 0.99 and not the 0.95 of a continuous service: with
     # so few spans one failed span is 2 to 10 percent of the window, and a single failed step is worth knowing about.
-    # The alert stays up until the failed run leaves the window. No spans at all is the *-stale rule's job (docker-apps).
+    # The alert stays up until the failed run leaves the window. No spans at all is the spans-absent rule's job.
     - uid: oke-utilities-jwks-span-success
       title: JWKS Publisher Span Success Rate Low
       condition: C
@@ -620,7 +620,7 @@ spec:
     # Span success rate of the Audit Watch CronJob, from the collector's span metrics. The jobs run every 10 minutes (about 40 spans in 30 minutes), and span metrics
     # expire 30 minutes after the last span, so the window is 30m. 0.99 and not the 0.95 of a continuous service: with
     # so few spans one failed span is 2 to 10 percent of the window, and a single failed step is worth knowing about.
-    # The alert stays up until the failed run leaves the window. No spans at all is the *-stale rule's job (docker-apps).
+    # The alert stays up until the failed run leaves the window. No spans at all is the spans-absent rule's job.
     - uid: oke-utilities-audit-watch-span-success
       title: Audit Watch Span Success Rate Low
       condition: C
@@ -664,7 +664,7 @@ spec:
     # Span success rate of the OCIR Cleanup CronJob, from the collector's span metrics. The jobs run every 20 minutes (about 17 spans in 30 minutes), and span metrics
     # expire 30 minutes after the last span, so the window is 30m. 0.99 and not the 0.95 of a continuous service: with
     # so few spans one failed span is 2 to 10 percent of the window, and a single failed step is worth knowing about.
-    # The alert stays up until the failed run leaves the window. No spans at all is the *-stale rule's job (docker-apps).
+    # The alert stays up until the failed run leaves the window. No spans at all is the spans-absent rule's job.
     - uid: oke-utilities-ocir-span-success
       title: OCIR Cleanup Span Success Rate Low
       condition: C
@@ -756,7 +756,7 @@ spec:
       annotations:
         summary: JWKS Publisher has emitted no spans
         description: >-
-          No span from jwks-publisher reached the span metrics in the last hour; it runs every 10 minutes. Either it is not running (see its stale alert, which reads kube-state), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the JWKS Publisher dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
+          No span from jwks-publisher reached the span metrics in the last hour; it runs every 10 minutes. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the JWKS Publisher dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
       data:
         - refId: A
           datasourceUid: mimir
@@ -793,7 +793,7 @@ spec:
       annotations:
         summary: Audit Watch has emitted no spans
         description: >-
-          No span from audit-watch reached the span metrics in the last hour; it runs every 10 minutes. Either it is not running (see its stale alert, which reads kube-state), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the Audit Watch dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
+          No span from audit-watch reached the span metrics in the last hour; it runs every 10 minutes. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the Audit Watch dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
       data:
         - refId: A
           datasourceUid: mimir
@@ -830,7 +830,7 @@ spec:
       annotations:
         summary: OCIR Cleanup has emitted no spans
         description: >-
-          No span from ocir-cleanup-cronjob reached the span metrics in the last hour; it runs every 20 minutes. Either it is not running (see its stale alert, which reads kube-state), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the OCIR Cleanup dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
+          No span from ocir-cleanup-cronjob reached the span metrics in the last hour; it runs every 20 minutes. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the OCIR Cleanup dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
       data:
         - refId: A
           datasourceUid: mimir
@@ -867,7 +867,7 @@ spec:
       annotations:
         summary: Security Scanner has emitted no spans
         description: >-
-          No span from security-scanner reached the span metrics in the last 36 hours; it runs once a day. Either it is not running (see its stale alert, which reads kube-state), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the Security Scanner dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
+          No span from security-scanner reached the span metrics in the last 36 hours; it runs once a day. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the Security Scanner dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
       data:
         - refId: A
           datasourceUid: mimir
@@ -904,7 +904,7 @@ spec:
       annotations:
         summary: Secret Age Exporter has emitted no spans
         description: >-
-          No span from secret-age-exporter reached the span metrics in the last 3 hours; it runs once an hour. Either it is not running (see its stale alert, which reads kube-state), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the Secret Age dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
+          No span from secret-age-exporter reached the span metrics in the last 3 hours; it runs once an hour. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the Secret Age dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
       data:
         - refId: A
           datasourceUid: mimir
@@ -941,7 +941,7 @@ spec:
       annotations:
         summary: RPST Sidecar has emitted no spans
         description: >-
-          No span from rpst-sidecar reached the span metrics in the last 3 hours; it runs about every 90 minutes in each pod. Either it is not running (see its stale alert, which reads kube-state), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the RPST Sidecar dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
+          No span from rpst-sidecar reached the span metrics in the last 3 hours; it runs about every 90 minutes in each pod. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the RPST Sidecar dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
       data:
         - refId: A
           datasourceUid: mimir
