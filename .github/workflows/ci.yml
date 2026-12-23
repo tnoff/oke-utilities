@@ -46,7 +46,8 @@ jobs:
   # blocked rather than quietly skipped.
   changes:
     name: Detect what changed
-    runs-on: ubuntu-26.04
+    # 1 vCPU runner, listed at about a third of the per-minute rate: this job only reads a git diff or aggregates results (docker-apps#1872).
+    runs-on: ubuntu-slim
     outputs:
       tests: ${{ steps.filter.outputs.tests }}
       images: ${{ steps.filter.outputs.images }}
@@ -233,7 +234,8 @@ jobs:
     # jobs underneath stay free to change.
     if: always()
     needs: [changes, checks, test, observability, build]
-    runs-on: ubuntu-26.04
+    # 1 vCPU runner, listed at about a third of the per-minute rate: this job only reads a git diff or aggregates results (docker-apps#1872).
+    runs-on: ubuntu-slim
     steps:
       - name: Summarise
         run: |
