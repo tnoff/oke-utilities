@@ -122,7 +122,7 @@ jobs:
           fetch-depth: 0
 
       - name: Scan for secrets
-        uses: tnoff/github-workflows/actions/trufflehog@be837b32597f9024bac434524b8e1c2dd7264fb8  # action-trufflehog-v1.0.0
+        uses: tnoff/github-workflows/actions/trufflehog@48385f58043f047583c3fd5b55835b61b9b2c2d9  # action-trufflehog-v1.0.1
 
       - name: Check workflow contracts
         if: needs.changes.outputs.workflows == 'true'
@@ -194,7 +194,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: '3.13'
+          python-version: '3.15'
 
       - name: Install observability-lint
         run: pip install "git+https://github.com/tnoff/observability-lint@v0.12.0"
@@ -215,7 +215,7 @@ jobs:
     if: startsWith(github.head_ref, 'renovate/dev-')
     permissions:
       contents: write
-    uses: tnoff/github-workflows/.github/workflows/bump-version.yml@7e08d473b47ec1055b5cbfd39d841acd8112ec1c  # bump-version-v1.1.2
+    uses: tnoff/github-workflows/.github/workflows/bump-version.yml@7b7ef2b1483b83795dd17a267d544a754fc0110e  # bump-version-v1.2.0
     with:
       bump_changelog: true
       version_files_command: .github/scripts/package-version-files.sh changed
