@@ -112,6 +112,52 @@ spec:
                 query: {params: [C]}
                 reducer: {type: last, params: []}
                 type: query
+    - uid: oke-utilities-rpst-token-stale
+      title: RPST Token Not Refreshed
+      condition: C
+      for: 15m
+      # No matching series is the normal state. The list of ServiceAccounts is the ones in pods that run for long (Deployments and
+      # StatefulSets, found with kubectl get pods -A on 2026-12-27): a CronJob's sidecar issues once and goes away, so its silence is
+      # normal and the stale rules of the CronJob cover it. Add a ServiceAccount here when a long-running workload gets the sidecar.
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      labels:
+        # The sidecar runs in other systems' pods: the alert belongs to the system whose workload cannot get a token (the same
+        # namespace to system mapping as the cluster rules in docker-apps; a namespace with no system is workload-federation's).
+        system: '{{ if or (eq $labels.k8s_namespace_name "discord") (eq $labels.k8s_namespace_name "discord-redis") }}discord{{ else if eq $labels.k8s_namespace_name "hathor" }}hathor{{ else if eq $labels.k8s_namespace_name "backstage" }}backstage{{ else if eq $labels.k8s_namespace_name "monitoring" }}monitoring{{ else if eq $labels.k8s_namespace_name "security-scanner" }}oke-utilities{{ else }}workload-federation{{ end }}'
+        component: rpst-sidecar
+      annotations:
+        __dashboardUid__: oke-rpst-sidecar
+        __panelId__: "5"
+        summary: The rpst sidecar of {{ $labels.sa }} in {{ $labels.k8s_namespace_name }} has not issued a token in 2h
+        description: >-
+          The sidecar of the {{ $labels.sa }} ServiceAccount ({{ $labels.k8s_namespace_name }}) issued tokens before but none in the last 2 hours. It refreshes every 90 minutes and a token lasts 3 hours, so its workload loses OCI access about an hour after the last token unless the sidecar recovers. This catches a sidecar that stopped without logging a failure (a hung loop, a pod that lost its sidecar), which RPST Exchange Failing cannot see. kubectl -n {{ $labels.k8s_namespace_name }} get pods and logs <pod> -c rpst-sidecar; restarting the pod is the quick fix. It also fires, up to 5 hours, when the workload was scaled down or removed on purpose.
+      data:
+        - refId: A
+          datasourceUid: P8E80F9AEF21F6940
+          relativeTimeRange: {from: 600, to: 0}
+          model:
+            refId: A
+            datasource: {type: loki, uid: P8E80F9AEF21F6940}
+            editorMode: code
+            queryType: instant
+            expr: sum by (k8s_namespace_name, sa) (count_over_time({service_name="rpst-sidecar", k8s_namespace_name=~"backstage|discord|hathor|monitoring|security-scanner"} |= `rpst issued` | regexp `service_account=(?P<sa>\S+)` | sa=~"backstage|discord-broker|discord-db-backup|discord-downloader|discord-gateway|hathor-server|archiver|loki|mimir|oci-monitoring-exporter|tempo|secret-age-tracker" [3h] offset 2h)) unless sum by (k8s_namespace_name, sa) (count_over_time({service_name="rpst-sidecar", k8s_namespace_name=~"backstage|discord|hathor|monitoring|security-scanner"} |= `rpst issued` | regexp `service_account=(?P<sa>\S+)` | sa=~"backstage|discord-broker|discord-db-backup|discord-downloader|discord-gateway|hathor-server|archiver|loki|mimir|oci-monitoring-exporter|tempo|secret-age-tracker" [2h]))
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: gt, params: [0]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query
     # Audit watch (tnoff/terraform#191): OCI Audit events made by resource principals. Warns on a refused call and on a
     # write that is not a known OKE write. Events carry no principal name, so the line gives the operation, status and IP.
     - uid: oke-utilities-audit-watch-flagged
