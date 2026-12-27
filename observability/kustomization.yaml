@@ -1,5 +1,5 @@
 # What Flux applies from this repo (see tnoff/docker-apps#2341). The Grafana Operator turns these resources into a
-# folder, four dashboards and three alert rules in the Grafana in the monitoring namespace.
+# folder, four dashboards, two library panels and three alert rules in the Grafana in the monitoring namespace.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: monitoring
@@ -12,6 +12,7 @@ labels:
 resources:
   - folder.yaml
   - dashboards.yaml
+  - library-panels.yaml
   - alerts/oke-utilities.yaml
 configMapGenerator:
   - name: oke-jwks-publisher-dashboard
@@ -56,3 +57,10 @@ configMapGenerator:
         app.kubernetes.io/managed-by: grafana-operator
     files:
       - secret-age.json=dashboards/secret-age.json
+  - name: oke-rpst-library-panels
+    options:
+      labels:
+        app.kubernetes.io/managed-by: grafana-operator
+    files:
+      - rpst-sidecar-tokens.json=library-panels/rpst-sidecar-tokens.json
+      - rpst-sidecar-failures.json=library-panels/rpst-sidecar-failures.json
