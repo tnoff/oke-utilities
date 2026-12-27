@@ -5,6 +5,13 @@ All notable changes to `rpst-sidecar` (`packages/rpst_sidecar`) are documented i
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-27
+
+### Changed
+
+- `--once` (the rpst-canary and the CronJob sidecars such as audit-watch) now makes up to 3 exchange tries, waiting about 2s and then 4s between them, before it exits 1. It had one try, so a single slow or failed call to the identity domain failed the whole Job: the 12-24 audit-watch 401 after 10s and the 12-26 canary timeout after 30s were each one blip in about 3,400 exchanges that week, and the next run succeeded. The line logged between tries is `RPST exchange failed on try N of 3`, not the `(attempt N)` form RPST Exchange Failing counts; the failed tries still show as error spans.
+- The token endpoint call timeout is now `RPST_REQUEST_TIMEOUT` seconds (default 10, was a fixed 30, maximum 120). Over a week about 90% of exchanges took 1.4s or less and about 4 in 3,400 took over 10s, so 30s mostly waited on calls that were not going to answer; three 10s tries fit the canary Job's 120s deadline where three 30s ones would nearly fill it.
+
 ## [0.5.2] - 2026-12-22
 
 ### Changed
