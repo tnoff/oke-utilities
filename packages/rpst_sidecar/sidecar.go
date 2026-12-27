@@ -22,6 +22,9 @@ const (
 	backoffStart = 2.0
 	backoffCap   = 120.0
 
+	// --once makes this many exchange attempts before it gives up.
+	onceAttempts = 3
+
 	// --check fails when the token has less than this many seconds left.
 	checkMinRemaining = 60
 )
@@ -33,6 +36,8 @@ var (
 	writer = writeAtomic
 	// The HTTP client a sidecar gets when none is passed in.
 	clientFor = newHTTPClient
+	// The first wait between --once attempts, in seconds; it doubles for the next.
+	onceBackoff = backoffStart
 )
 
 // defaultJitter spreads retries over the upper half of the backoff window.
@@ -241,6 +246,28 @@ func (s *Sidecar) run(ctx context.Context) int {
 	}
 	logInfo("Stopping")
 	return 0
+}
+
+// runOnce is the --once exchange: up to onceAttempts tries, waiting the same jittered 2s, 4s backoff as run
+// between them, and returns the last error when all fail. A canary or CronJob sidecar has no later refresh to
+// fall back on, so one slow or failed call to the identity domain would otherwise fail the whole Job. Each try
+// is its own refresh span, so the failed ones still show in the span metrics. The line logged between tries
+// deliberately does not contain "failed (attempt N)", which is what RPST Exchange Failing counts.
+func (s *Sidecar) runOnce(ctx context.Context) error {
+	var err error
+	for attempt := 1; attempt <= onceAttempts; attempt++ {
+		if _, err = s.refreshOnce(); err == nil {
+			return nil
+		}
+		if attempt == onceAttempts || ctx.Err() != nil {
+			break
+		}
+		delay := s.jitter(onceBackoff * math.Pow(2, float64(attempt-1)))
+		logWarningIn(s.lastRefresh, "RPST exchange failed on try %d of %d, retrying in %.1fs: %v",
+			attempt, onceAttempts, delay, err)
+		s.sleep(ctx, delay)
+	}
+	return err
 }
 
 // check says why the output is not healthy, or "" when it is.

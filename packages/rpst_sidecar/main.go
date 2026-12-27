@@ -83,7 +83,7 @@ func realMain(ctx context.Context, args []string, stdout io.Writer) int {
 	flags := flag.NewFlagSet("rpst-sidecar", flag.ContinueOnError)
 	checkFlag := flags.Bool("check", false, "exit 0 only if a fresh RPST is on disk")
 	onceFlag := flags.Bool("once", false,
-		"do one token exchange and exit 0 on success, 1 on failure (a canary for the whole chain)")
+		"do one token exchange (retried up to 3 tries) and exit 0 on success, 1 on failure (a canary for the whole chain)")
 	versionFlag := flags.Bool("version", false, "print the version and exit")
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
@@ -141,7 +141,7 @@ func realMain(ctx context.Context, args []string, stdout io.Writer) int {
 	defer tracing.shutdown()
 
 	if *onceFlag {
-		if _, err := sidecar.refreshOnce(); err != nil {
+		if err := sidecar.runOnce(ctx); err != nil {
 			logErrorIn(sidecar.lastRefresh, "RPST exchange failed: %v", err)
 			return 1
 		}

@@ -296,6 +296,7 @@ the token endpoint are never followed (the request carries the client secret).
 | `SERVICE_ACCOUNT_TOKEN_FILE` | No | `/var/run/secrets/tokens/oci/token` | Projected ServiceAccount token, audience = `RPST_DOMAIN_URL`. Re-read on every exchange |
 | `OUTPUT_DIR` | No | `/var/run/rpst/out` | Shared memory-backed volume that receives the files below |
 | `RPST_EXP_MINUTES` | No | `180` | Requested RPST lifetime, integer 15..720 |
+| `RPST_REQUEST_TIMEOUT` | No | `10` | Seconds allowed for one token endpoint call, greater than 0 and at most 120 (it was a fixed 30 before 0.6.0; exchanges normally take about a second) |
 | `REFRESH_FRACTION` | No | `0.5` | Refresh once this fraction (0 < x < 1) of the token's real lifetime (its `exp` minus `iat`) has passed; falls back to `RPST_EXP_MINUTES` if the claims are missing |
 | `POD_NAME`, `POD_NAMESPACE`, `SERVICE_ACCOUNT_NAME` | No | `unknown` | Downward API values, used in the audit log line and as span attributes |
 | `OTLP_TRACES_ENABLED` | No | `false` | Send spans over OTLP (see "Tracing"). Only the exact value `true`, in any case, turns it on |

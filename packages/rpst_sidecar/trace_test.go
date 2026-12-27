@@ -558,7 +558,8 @@ func TestOnceFlushesItsSpansBeforeTheProcessExits(t *testing.T) {
 
 func TestOnceThatFailsStillFlushesItsSpans(t *testing.T) {
 	c := newCollector(t)
-	fake := newFakeDomain(t, reply{status: 401, body: "no"})
+	bad := reply{status: 401, body: "no"}
+	fake := newFakeDomain(t, bad, bad, bad)
 	envFor(t, testConfig(t, fake.server.URL), fake)
 	t.Setenv("OTLP_TRACES_ENABLED", "true")
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", c.server.URL)

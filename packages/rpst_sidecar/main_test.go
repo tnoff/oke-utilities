@@ -19,6 +19,8 @@ func TestMain(m *testing.M) {
 	logOut = io.Discard
 	// A log export retries once after this delay; tests do not wait for it.
 	exportRetryDelay = 0
+	// --once waits this long between tries; tests do not wait for it.
+	onceBackoff = 0
 	os.Exit(m.Run())
 }
 
@@ -83,21 +85,60 @@ func TestMainOnceSucceedsAfterOneExchange(t *testing.T) {
 	}
 }
 
-func TestMainOnceFailsWithoutRetrying(t *testing.T) {
+func TestMainOnceRetriesThenSucceeds(t *testing.T) {
 	logs := captureLog(t)
-	fake := newFakeDomain(t, reply{status: 401, body: "aud is missing or invalid"})
+	bad := reply{status: 401, body: "aud is missing or invalid"}
+	fake := newFakeDomain(t, bad, bad, ok(rpstFor("a", testNow, testNow+3600)))
+	envFor(t, testConfig(t, fake.server.URL), fake)
+	if code := realMain(context.Background(), []string{"--once"}, &bytes.Buffer{}); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	if len(fake.calls()) != 3 || !strings.Contains(logs.String(), "rpst issued") {
+		t.Fatalf("%d calls, log %q", len(fake.calls()), logs.String())
+	}
+	if !strings.Contains(logs.String(), "failed on try 1 of 3, retrying in") ||
+		!strings.Contains(logs.String(), "failed on try 2 of 3, retrying in") {
+		t.Fatalf("log %q", logs.String())
+	}
+	if strings.Contains(logs.String(), "RPST exchange failed:") {
+		t.Fatalf("a run that recovered must not log the canary failure line: %q", logs.String())
+	}
+}
+
+func TestMainOnceFailsAfterThreeTries(t *testing.T) {
+	logs := captureLog(t)
+	bad := reply{status: 401, body: "aud is missing or invalid"}
+	fake := newFakeDomain(t, bad, bad, bad)
 	envFor(t, testConfig(t, fake.server.URL), fake)
 	if code := realMain(context.Background(), []string{"--once"}, &bytes.Buffer{}); code != 1 {
 		t.Fatalf("exit %d", code)
 	}
-	if len(fake.calls()) != 1 || !strings.Contains(logs.String(), "RPST exchange failed") {
+	if len(fake.calls()) != onceAttempts || !strings.Contains(logs.String(), "RPST exchange failed: ") {
 		t.Fatalf("%d calls, log %q", len(fake.calls()), logs.String())
+	}
+	if strings.Count(logs.String(), "retrying in") != onceAttempts-1 {
+		t.Fatalf("log %q", logs.String())
+	}
+}
+
+func TestMainOnceStopsRetryingWhenCancelled(t *testing.T) {
+	captureLog(t)
+	bad := reply{status: 401, body: "no"}
+	fake := newFakeDomain(t, bad)
+	envFor(t, testConfig(t, fake.server.URL), fake)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if code := realMain(ctx, []string{"--once"}, &bytes.Buffer{}); code != 1 {
+		t.Fatalf("exit %d", code)
+	}
+	if len(fake.calls()) != 1 {
+		t.Fatalf("%d calls", len(fake.calls()))
 	}
 }
 
 func TestMainOnceFailsWhenOutputUnwritable(t *testing.T) {
 	logs := captureLog(t)
-	fake := newFakeDomain(t, ok(rpstFor("a", 1, 2)))
+	fake := newFakeDomain(t, ok(rpstFor("a", 1, 2)), ok(rpstFor("a", 1, 2)), ok(rpstFor("a", 1, 2)))
 	envFor(t, testConfig(t, fake.server.URL), fake)
 	recordWrites(t, os.ErrPermission)
 	if code := realMain(context.Background(), []string{"--once"}, &bytes.Buffer{}); code != 1 {
