@@ -78,14 +78,16 @@ spec:
       notificationSettings:
         receiver: Discord
       labels:
-        system: workload-federation
+        # The sidecar runs in other systems' pods: the alert belongs to the system whose workload cannot get a token (the same
+        # namespace to system mapping as the cluster rules in docker-apps; a namespace with no system is workload-federation's).
+        system: '{{ if or (eq $labels.k8s_namespace_name "discord") (eq $labels.k8s_namespace_name "discord-redis") }}discord{{ else if eq $labels.k8s_namespace_name "hathor" }}hathor{{ else if eq $labels.k8s_namespace_name "backstage" }}backstage{{ else if eq $labels.k8s_namespace_name "monitoring" }}monitoring{{ else if eq $labels.k8s_namespace_name "security-scanner" }}oke-utilities{{ else }}workload-federation{{ end }}'
         component: rpst-sidecar
       annotations:
         __dashboardUid__: oke-rpst-sidecar
         __panelId__: "6"
-        summary: An rpst sidecar cannot exchange its ServiceAccount token
+        summary: An rpst sidecar in {{ $labels.k8s_namespace_name }} cannot exchange its ServiceAccount token
         description: >-
-          A sidecar has failed 8+ times in a row in the last 10 minutes. Its workload keeps the old token until it expires (up to 3h), then loses OCI access. Read the sidecar log line for the HTTP status: 401 usually means the JWKS or the trust (see docs/k8s-workload-federation.md in terraform-admin, failure table), 400 the trust or exchange app, a timeout the network.
+          A sidecar in the {{ $labels.k8s_namespace_name }} namespace has failed 8+ times in a row in the last 10 minutes (one alert per namespace; the sidecar log line names the pod and ServiceAccount). Its workload keeps the old token until it expires (up to 3h), then loses OCI access. Read the sidecar log line for the HTTP status: 401 usually means the JWKS or the trust (see docs/k8s-workload-federation.md in terraform-admin, failure table), 400 the trust or exchange app, a timeout the network.
       data:
         - refId: A
           datasourceUid: P8E80F9AEF21F6940
@@ -95,7 +97,7 @@ spec:
             datasource: {type: loki, uid: P8E80F9AEF21F6940}
             editorMode: code
             queryType: instant
-            expr: sum(count_over_time({service_name="rpst-sidecar"} |~ `RPST exchange failed \(attempt ([89]|[1-9][0-9]+)\)` [10m]))
+            expr: sum by (k8s_namespace_name) (count_over_time({service_name="rpst-sidecar"} |~ `RPST exchange failed \(attempt ([89]|[1-9][0-9]+)\)` [10m]))
         - refId: C
           datasourceUid: __expr__
           relativeTimeRange: {from: 0, to: 0}
