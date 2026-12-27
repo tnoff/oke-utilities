@@ -402,7 +402,8 @@ func TestOnceShipsItsLogsAndFlushesThemBeforeTheProcessExits(t *testing.T) {
 
 func TestOnceThatFailsShipsItsErrorLineWithTheSpanIds(t *testing.T) {
 	logCollector, traceCollector := newCollector(t), newCollector(t)
-	fake := newFakeDomain(t, reply{status: 401, body: "no"})
+	bad := reply{status: 401, body: "no"}
+	fake := newFakeDomain(t, bad, bad, bad)
 	envFor(t, testConfig(t, fake.server.URL), fake)
 	t.Setenv("OTLP_LOGS_ENABLED", "true")
 	t.Setenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", logCollector.logsEndpoint())
@@ -413,9 +414,14 @@ func TestOnceThatFailsShipsItsErrorLineWithTheSpanIds(t *testing.T) {
 	}
 	got, _, _ := shippedLogs(t, logCollector)
 	spans := decode(t, traceCollector)
-	if len(got) != 1 || got[0].Text != "ERROR" || !strings.HasPrefix(got[0].Body, "RPST exchange failed:") ||
-		got[0].TraceID != spans.spans["rpst_sidecar.refresh"]["traceId"] ||
-		got[0].SpanID != spans.spans["rpst_sidecar.refresh"]["spanId"] {
+	// Two warnings for the tries that were retried, then the error line of the last one.
+	if len(got) != 3 || got[0].Text != "WARN" || got[1].Text != "WARN" {
+		t.Fatalf("records %+v", got)
+	}
+	last := got[2]
+	if last.Text != "ERROR" || !strings.HasPrefix(last.Body, "RPST exchange failed:") ||
+		last.TraceID != spans.spans["rpst_sidecar.refresh"]["traceId"] ||
+		last.SpanID != spans.spans["rpst_sidecar.refresh"]["spanId"] {
 		t.Fatalf("records %+v, refresh span %v", got, spans.spans["rpst_sidecar.refresh"])
 	}
 }

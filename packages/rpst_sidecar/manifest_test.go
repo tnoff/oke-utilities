@@ -161,7 +161,8 @@ func TestTheIssuedLineNamesTheServiceAccountTheDashboardGroupsBy(t *testing.T) {
 
 func TestTheCanaryFailureLineKeepsItsColon(t *testing.T) {
 	logs := captureLog(t)
-	fake := newFakeDomain(t, reply{status: 401, body: "no"})
+	bad := reply{status: 401, body: "no"}
+	fake := newFakeDomain(t, bad, bad, bad)
 	envFor(t, testConfig(t, fake.server.URL), fake)
 	if code := realMain(context.Background(), []string{"--once"}, &bytes.Buffer{}); code != 1 {
 		t.Fatalf("exit %d", code)

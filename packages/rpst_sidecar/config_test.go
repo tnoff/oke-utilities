@@ -4,11 +4,12 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 var envVars = []string{
 	"RPST_DOMAIN_URL", "RPST_CLIENT_DIR", "SERVICE_ACCOUNT_TOKEN_FILE", "OUTPUT_DIR",
-	"RPST_EXP_MINUTES", "REFRESH_FRACTION", "POD_NAME", "POD_NAMESPACE", "SERVICE_ACCOUNT_NAME",
+	"RPST_EXP_MINUTES", "REFRESH_FRACTION", "RPST_REQUEST_TIMEOUT", "POD_NAME", "POD_NAMESPACE", "SERVICE_ACCOUNT_NAME",
 	"OTLP_TRACES_ENABLED", "OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
 	"OTEL_SERVICE_NAME", "OTEL_RESOURCE_ATTRIBUTES", "OTLP_LOGS_ENABLED", "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
 }
@@ -48,7 +49,7 @@ func TestConfigDefaults(t *testing.T) {
 	want := Config{
 		DomainURL: "https://d.example:443", ClientDir: "/var/run/rpst/client",
 		TokenFile: "/var/run/secrets/tokens/oci/token", OutputDir: "/var/run/rpst/out",
-		ExpMinutes: 180, RefreshFraction: 0.5, RequestTimeout: 30e9,
+		ExpMinutes: 180, RefreshFraction: 0.5, RequestTimeout: 10e9,
 		PodName: "unknown", PodNamespace: "unknown", ServiceAccountName: "unknown",
 	}
 	if cfg != want {
@@ -128,8 +129,25 @@ func TestConfigRefreshFractionRange(t *testing.T) {
 	}
 }
 
+func TestConfigRequestTimeout(t *testing.T) {
+	cleanEnv(t, "RPST_DOMAIN_URL", "https://d.example", "RPST_REQUEST_TIMEOUT", " 2.5 ")
+	cfg, err := configFromEnv()
+	if err != nil || cfg.RequestTimeout != 2500*time.Millisecond {
+		t.Fatalf("got %v, %v", cfg.RequestTimeout, err)
+	}
+}
+
+func TestConfigRequestTimeoutRange(t *testing.T) {
+	for _, seconds := range []string{"0", "-1", "121", "NaN", "inf"} {
+		t.Run(seconds, func(t *testing.T) {
+			cleanEnv(t, "RPST_DOMAIN_URL", "https://d.example", "RPST_REQUEST_TIMEOUT", seconds)
+			expectConfigError(t, "RPST_REQUEST_TIMEOUT")
+		})
+	}
+}
+
 func TestConfigNonNumeric(t *testing.T) {
-	for _, name := range []string{"RPST_EXP_MINUTES", "REFRESH_FRACTION"} {
+	for _, name := range []string{"RPST_EXP_MINUTES", "REFRESH_FRACTION", "RPST_REQUEST_TIMEOUT"} {
 		t.Run(name, func(t *testing.T) {
 			cleanEnv(t, "RPST_DOMAIN_URL", "https://d.example", name, "abc")
 			expectConfigError(t, "Not a number")

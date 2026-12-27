@@ -15,6 +15,10 @@ const (
 
 	minExpMinutes = 15
 	maxExpMinutes = 720
+
+	// RPST_REQUEST_TIMEOUT is in seconds. It was a fixed 30; normal exchanges take about a second, so 10 leaves
+	// room for a slow one and, with the --once attempts, still fits a canary Job's deadline.
+	maxRequestTimeoutSeconds = 120
 )
 
 // Config is the sidecar's configuration; populated by configFromEnv.
@@ -31,7 +35,7 @@ type Config struct {
 	ExpMinutes int
 	// Refresh once this fraction of the actual lifetime has elapsed.
 	RefreshFraction float64
-	// Time allowed for the token endpoint call.
+	// Time allowed for one token endpoint call (RPST_REQUEST_TIMEOUT, seconds).
 	RequestTimeout time.Duration
 	// Identity for logs (downward API).
 	PodName            string
@@ -67,6 +71,16 @@ func configFromEnv() (Config, error) {
 	if err != nil {
 		return Config{}, configErrorf("Not a number: REFRESH_FRACTION=%q", fractionRaw)
 	}
+	timeoutRaw := getenv("RPST_REQUEST_TIMEOUT", "10")
+	timeoutSeconds, err := strconv.ParseFloat(strings.TrimSpace(timeoutRaw), 64)
+	if err != nil {
+		return Config{}, configErrorf("Not a number: RPST_REQUEST_TIMEOUT=%q", timeoutRaw)
+	}
+	// Checked as a float, before the Duration conversion, so NaN and Inf never reach it. Written so NaN fails too.
+	if !(timeoutSeconds > 0 && timeoutSeconds <= maxRequestTimeoutSeconds) {
+		return Config{}, configErrorf("RPST_REQUEST_TIMEOUT must be greater than 0 and at most %d seconds",
+			maxRequestTimeoutSeconds)
+	}
 	cfg := Config{
 		DomainURL:          strings.TrimRight(strings.TrimSpace(os.Getenv("RPST_DOMAIN_URL")), "/"),
 		ClientDir:          getenv("RPST_CLIENT_DIR", defaultClientDir),
@@ -74,7 +88,7 @@ func configFromEnv() (Config, error) {
 		OutputDir:          getenv("OUTPUT_DIR", defaultOutputDir),
 		ExpMinutes:         expMinutes,
 		RefreshFraction:    fraction,
-		RequestTimeout:     30 * time.Second,
+		RequestTimeout:     time.Duration(timeoutSeconds * float64(time.Second)),
 		PodName:            getenv("POD_NAME", "unknown"),
 		PodNamespace:       getenv("POD_NAMESPACE", "unknown"),
 		ServiceAccountName: getenv("SERVICE_ACCOUNT_NAME", "unknown"),
