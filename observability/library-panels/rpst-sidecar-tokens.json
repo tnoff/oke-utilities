@@ -1,0 +1,47 @@
+{
+  "name": "RPST tokens issued by ServiceAccount",
+  "title": "RPST tokens issued by ServiceAccount",
+  "description": "Tokens the rpst sidecars issued, per 3 hours (a token lasts 3 h and is refreshed at half, so a healthy sidecar issues at least one in any 3 h), one series per federated ServiceAccount, for the namespaces of the dashboard it is on (its $namespaces variable). A line that stops means that workload's sidecar stopped refreshing. Owned by tnoff/oke-utilities; the full view is the RPST Sidecar dashboard.",
+  "type": "timeseries",
+  "datasource": {
+    "type": "loki",
+    "uid": "P8E80F9AEF21F6940"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "unit": "none",
+      "decimals": 0,
+      "min": 0,
+      "noValue": "no data",
+      "custom": {
+        "drawStyle": "line",
+        "lineWidth": 1,
+        "fillOpacity": 10,
+        "showPoints": "auto",
+        "spanNulls": false
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "legend": {
+      "displayMode": "list",
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi"
+    }
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "loki",
+        "uid": "P8E80F9AEF21F6940"
+      },
+      "expr": "sum by (sa) (count_over_time({service_name=\"rpst-sidecar\", k8s_namespace_name=~\"$namespaces\"} |= `rpst issued` | regexp `service_account=(?P<sa>\\S+)` [3h]))",
+      "queryType": "range",
+      "legendFormat": "{{sa}}"
+    }
+  ]
+}

@@ -7,3 +7,6 @@ nameReference:
       - kind: GrafanaDashboard
         group: grafana.integreatly.org
         path: spec/configMapRef/name
+      - kind: GrafanaLibraryPanel
+        group: grafana.integreatly.org
+        path: spec/configMapRef/name

@@ -1,0 +1,51 @@
+{
+  "name": "RPST exchange failures",
+  "title": "RPST exchange failures",
+  "description": "Failed token exchange attempts per 5 minutes ('RPST exchange failed' log lines of the sidecars), for the namespaces of the dashboard it is on (its $namespaces variable). One failed attempt is retried with backoff; the alert RPST Exchange Failing fires on a run of them. Owned by tnoff/oke-utilities; the full view is the RPST Sidecar dashboard.",
+  "type": "timeseries",
+  "datasource": {
+    "type": "loki",
+    "uid": "P8E80F9AEF21F6940"
+  },
+  "fieldConfig": {
+    "defaults": {
+      "unit": "none",
+      "decimals": 0,
+      "min": 0,
+      "noValue": "0",
+      "custom": {
+        "drawStyle": "bars",
+        "lineWidth": 1,
+        "fillOpacity": 60,
+        "showPoints": "auto",
+        "spanNulls": false,
+        "stacking": {
+          "mode": "normal",
+          "group": "A"
+        }
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "legend": {
+      "displayMode": "list",
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi"
+    }
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "loki",
+        "uid": "P8E80F9AEF21F6940"
+      },
+      "expr": "sum(count_over_time({service_name=\"rpst-sidecar\", k8s_namespace_name=~\"$namespaces\"} |= `RPST exchange failed` [5m])) or vector(0)",
+      "queryType": "range",
+      "legendFormat": "failures"
+    }
+  ]
+}

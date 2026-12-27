@@ -1,0 +1,32 @@
+# Panels that other repos' dashboards embed (by uid, as a library panel) to show their slice of the rpst sidecar's
+# logs: a system dashboard in tnoff/docker-apps sets a $namespaces variable and adds the panel, and so does the
+# RPST Sidecar dashboard here. The query lives here once. Keep the uid and the name in the model stable: dashboards
+# refer to both, and the Operator names a library panel from the model's name, not its title.
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaLibraryPanel
+metadata:
+  name: rpst-sidecar-tokens
+spec:
+  uid: rpst-sidecar-tokens
+  folderRef: oke-utilities
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  configMapRef:
+    name: oke-rpst-library-panels
+    key: rpst-sidecar-tokens.json
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaLibraryPanel
+metadata:
+  name: rpst-sidecar-failures
+spec:
+  uid: rpst-sidecar-failures
+  folderRef: oke-utilities
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  configMapRef:
+    name: oke-rpst-library-panels
+    key: rpst-sidecar-failures.json
