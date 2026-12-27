@@ -644,7 +644,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "sum(image_scan{severity=\"failed\"}) or sum(image_scan_failed)",
+          "expr": "sum(image_scan{severity=\"failed\"})",
           "legendFormat": "failed",
           "range": true,
           "refId": "A"
