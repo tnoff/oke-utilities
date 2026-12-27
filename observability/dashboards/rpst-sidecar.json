@@ -7,7 +7,7 @@
   ],
   "editable": true,
   "graphTooltip": 0,
-  "description": "The rpst sidecar that exchanges a pod's ServiceAccount token for an OCI resource principal (tnoff/terraform#191), in about 20 pods: span success rate, exchange duration, error spans and its logs. The 'canary age' view is kube-state data and stays on the Workload Federation dashboard in tnoff/docker-apps.",
+  "description": "The rpst sidecar that exchanges a pod's ServiceAccount token for an OCI resource principal (tnoff/terraform#191), in about 20 pods: span success rate, exchange duration, error spans and its logs. The 'canary age' view is kube-state data and stays on the Workload Federation dashboard in tnoff/docker-apps. The two panels in the middle are library panels shared with the system dashboards; the Namespace selector filters them.",
   "refresh": "",
   "schemaVersion": 42,
   "time": {
@@ -16,7 +16,37 @@
   },
   "timezone": "browser",
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "namespaces",
+        "label": "Namespace",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "P8E80F9AEF21F6940"
+        },
+        "query": {
+          "query": "label_values({service_name=\"rpst-sidecar\"}, k8s_namespace_name)",
+          "refId": "namespaces"
+        },
+        "definition": "label_values({service_name=\"rpst-sidecar\"}, k8s_namespace_name)",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": []
+      }
+    ]
   },
   "links": [],
   "annotations": {
@@ -293,108 +323,32 @@
       "id": 4
     },
     {
-      "type": "timeseries",
-      "title": "Tokens issued by ServiceAccount (per hour)",
-      "description": "One series per federated ServiceAccount; a line that stops means that workload's sidecar stopped refreshing.",
-      "datasource": {
-        "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
-      },
+      "id": 5,
       "gridPos": {
         "x": 0,
         "y": 6,
         "w": 12,
         "h": 8
       },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "auto",
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
-          },
-          "expr": "sum by (sa) (count_over_time({service_name=\"rpst-sidecar\"} |= `rpst issued` | regexp `service_account=(?P<sa>\\S+)` [1h]))",
-          "queryType": "range",
-          "legendFormat": "{{sa}}"
-        }
-      ],
-      "id": 5
+      "title": "RPST tokens issued by ServiceAccount",
+      "libraryPanel": {
+        "uid": "rpst-sidecar-tokens",
+        "name": "RPST tokens issued by ServiceAccount"
+      }
     },
     {
-      "type": "timeseries",
-      "title": "Exchange failures",
-      "description": "Failed exchange attempts per 5 minutes.",
-      "datasource": {
-        "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
-      },
+      "id": 6,
       "gridPos": {
         "x": 12,
         "y": 6,
         "w": 12,
         "h": 8
       },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "custom": {
-            "drawStyle": "bars",
-            "lineWidth": 1,
-            "fillOpacity": 60,
-            "showPoints": "auto",
-            "spanNulls": false,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
-          },
-          "expr": "sum(count_over_time({service_name=\"rpst-sidecar\"} |= `RPST exchange failed` [5m]))",
-          "queryType": "range",
-          "legendFormat": "failures"
-        }
-      ],
-      "id": 6
+      "title": "RPST exchange failures",
+      "libraryPanel": {
+        "uid": "rpst-sidecar-failures",
+        "name": "RPST exchange failures"
+      }
     },
     {
       "type": "timeseries",
