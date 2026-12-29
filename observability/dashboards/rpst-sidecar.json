@@ -67,22 +67,34 @@
   },
   "panels": [
     {
-      "type": "stat",
-      "title": "Span success rate",
-      "description": "Share of the sidecars' spans that did not end in error over the selected range (span metrics). Each pod refreshes about every 90 minutes, so this is a ratio of increases over the whole range, not a 5m rate.",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
       },
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 6,
-        "h": 6
-      },
+      "description": "Share of the sidecars' spans that did not end in error over a rolling hour window (span metrics). Each pod refreshes about every 90 minutes, so this is a ratio of increases over a rolling hour window, not a 5m rate.",
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanGaps": false,
+            "lineInterpolation": "linear",
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0.9
+          },
+          "mappings": [],
+          "noValue": "no data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -100,27 +112,30 @@
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          },
-          "min": 0,
+          "unit": "percentunit",
           "max": 1,
           "decimals": 2
         },
         "overrides": []
       },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "id": 1,
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false,
+          "calcs": []
         },
-        "colorMode": "value",
-        "graphMode": "area",
-        "textMode": "auto",
-        "justifyMode": "auto"
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -130,30 +145,43 @@
             "uid": "mimir"
           },
           "editorMode": "code",
+          "legendFormat": "success rate",
+          "expr": "sum(increase(traces_span_metrics_calls{service_name=\"rpst-sidecar\", status_code!=\"STATUS_CODE_ERROR\"}[1h])) / sum(increase(traces_span_metrics_calls{service_name=\"rpst-sidecar\"}[1h]))",
           "range": true,
-          "expr": "sum(increase(traces_span_metrics_calls{service_name=\"rpst-sidecar\", status_code!=\"STATUS_CODE_ERROR\"}[$__range])) / sum(increase(traces_span_metrics_calls{service_name=\"rpst-sidecar\"}[$__range]))",
-          "legendFormat": "success rate"
+          "instant": false
         }
       ],
-      "id": 1
+      "title": "Span success rate",
+      "type": "timeseries"
     },
     {
-      "type": "stat",
-      "title": "Exchange failures (1h)",
-      "description": "Failed token exchanges in the last hour (log lines 'RPST exchange failed ...'). One failed attempt is retried with backoff; the RPST Exchange Failing alert fires from attempt 8.",
       "datasource": {
         "type": "loki",
         "uid": "P8E80F9AEF21F6940"
       },
-      "gridPos": {
-        "x": 6,
-        "y": 0,
-        "w": 6,
-        "h": 6
-      },
+      "description": "Failed token exchanges in the last hour (log lines 'RPST exchange failed ...'). One failed attempt is retried with backoff; the RPST Exchange Failing alert fires from attempt 8.",
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanGaps": false,
+            "lineInterpolation": "linear",
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "mappings": [],
+          "noValue": "no data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -167,25 +195,30 @@
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          },
+          "unit": "none",
+          "min": 0,
           "decimals": 0
         },
         "overrides": []
       },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "id": 2,
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false,
+          "calcs": []
         },
-        "colorMode": "value",
-        "graphMode": "area",
-        "textMode": "auto",
-        "justifyMode": "auto"
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -195,28 +228,40 @@
             "uid": "P8E80F9AEF21F6940"
           },
           "expr": "sum(count_over_time({service_name=\"rpst-sidecar\"} |= `RPST exchange failed` [1h]))",
-          "queryType": "instant"
+          "queryType": "range"
         }
       ],
-      "id": 2
+      "title": "Exchange failures (1h)",
+      "type": "timeseries"
     },
     {
-      "type": "stat",
-      "title": "Tokens issued (1h)",
-      "description": "Tokens the sidecars issued in the last hour (log lines 'rpst issued ...'), across all pods. A token lasts 3h and is refreshed at half, so every sidecar issues about one per 90 minutes.",
       "datasource": {
         "type": "loki",
         "uid": "P8E80F9AEF21F6940"
       },
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 6,
-        "h": 6
-      },
+      "description": "Tokens the sidecars issued in the last hour (log lines 'rpst issued ...'), across all pods. A token lasts 3h and is refreshed at half, so every sidecar issues about one per 90 minutes.",
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanGaps": false,
+            "lineInterpolation": "linear",
+            "thresholdsStyle": {
+              "mode": "off"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "mappings": [],
+          "noValue": "no data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -226,25 +271,30 @@
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          },
+          "unit": "none",
+          "min": 0,
           "decimals": 0
         },
         "overrides": []
       },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "id": 3,
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false,
+          "calcs": []
         },
-        "colorMode": "value",
-        "graphMode": "area",
-        "textMode": "auto",
-        "justifyMode": "auto"
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -254,28 +304,40 @@
             "uid": "P8E80F9AEF21F6940"
           },
           "expr": "sum(count_over_time({service_name=\"rpst-sidecar\"} |= `rpst issued` [1h]))",
-          "queryType": "instant"
+          "queryType": "range"
         }
       ],
-      "id": 3
+      "title": "Tokens issued (1h)",
+      "type": "timeseries"
     },
     {
-      "type": "stat",
-      "title": "Warnings and errors (1h)",
-      "description": "WARN and above lines from the sidecars in the last hour, including their own log-export failures (those are written to stdout only and are not here).",
       "datasource": {
         "type": "loki",
         "uid": "P8E80F9AEF21F6940"
       },
-      "gridPos": {
-        "x": 18,
-        "y": 0,
-        "w": 6,
-        "h": 6
-      },
+      "description": "WARN and above lines from the sidecars in the last hour, including their own log-export failures (those are written to stdout only and are not here).",
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanGaps": false,
+            "lineInterpolation": "linear",
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "mappings": [],
+          "noValue": "no data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -289,25 +351,30 @@
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          },
+          "unit": "none",
+          "min": 0,
           "decimals": 0
         },
         "overrides": []
       },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "id": 4,
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false,
+          "calcs": []
         },
-        "colorMode": "value",
-        "graphMode": "area",
-        "textMode": "auto",
-        "justifyMode": "auto"
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -317,10 +384,11 @@
             "uid": "P8E80F9AEF21F6940"
           },
           "expr": "sum(count_over_time({service_name=\"rpst-sidecar\"} | severity_text=~\"WARN|ERROR|FATAL\" [1h]))",
-          "queryType": "instant"
+          "queryType": "range"
         }
       ],
-      "id": 4
+      "title": "Warnings and errors (1h)",
+      "type": "timeseries"
     },
     {
       "id": 5,

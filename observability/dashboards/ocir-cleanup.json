@@ -37,22 +37,34 @@
   },
   "panels": [
     {
-      "type": "stat",
-      "title": "Span success rate",
-      "description": "Share of ocir-cleanup's spans that did not end in error over the selected range (span metrics). Runs are every 20 minutes, so this is a ratio of increases over the whole range, not a 5m rate.",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
       },
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 12,
-        "h": 6
-      },
+      "description": "Share of ocir-cleanup's spans that did not end in error over a rolling hour window (span metrics). Runs are every 20 minutes, so this is a ratio of increases over a rolling hour window, not a 5m rate.",
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanGaps": false,
+            "lineInterpolation": "linear",
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0.9
+          },
+          "mappings": [],
+          "noValue": "no data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -70,27 +82,30 @@
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          },
-          "min": 0,
+          "unit": "percentunit",
           "max": 1,
           "decimals": 2
         },
         "overrides": []
       },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 6
+      },
+      "id": 1,
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false,
+          "calcs": []
         },
-        "colorMode": "value",
-        "graphMode": "area",
-        "textMode": "auto",
-        "justifyMode": "auto"
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -100,30 +115,43 @@
             "uid": "mimir"
           },
           "editorMode": "code",
+          "legendFormat": "success rate",
+          "expr": "sum(increase(traces_span_metrics_calls{service_name=\"ocir-cleanup-cronjob\", status_code!=\"STATUS_CODE_ERROR\"}[1h])) / sum(increase(traces_span_metrics_calls{service_name=\"ocir-cleanup-cronjob\"}[1h]))",
           "range": true,
-          "expr": "sum(increase(traces_span_metrics_calls{service_name=\"ocir-cleanup-cronjob\", status_code!=\"STATUS_CODE_ERROR\"}[$__range])) / sum(increase(traces_span_metrics_calls{service_name=\"ocir-cleanup-cronjob\"}[$__range]))",
-          "legendFormat": "success rate"
+          "instant": false
         }
       ],
-      "id": 1
+      "title": "Span success rate",
+      "type": "timeseries"
     },
     {
-      "type": "stat",
-      "title": "Last run duration",
-      "description": "Duration of the latest ocir_cleanup.run, from the span metrics' duration sum and count (which, unlike the buckets, are not capped at 15 s).",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
       },
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 12,
-        "h": 6
-      },
+      "description": "Duration of the latest ocir_cleanup.run, from the span metrics' duration sum and count (which, unlike the buckets, are not capped at 15 s).",
       "fieldConfig": {
         "defaults": {
-          "unit": "ms",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanGaps": false,
+            "lineInterpolation": "linear",
+            "thresholdsStyle": {
+              "mode": "off"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "mappings": [],
+          "noValue": "no data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -133,25 +161,30 @@
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          },
+          "unit": "ms",
+          "min": 0,
           "decimals": 0
         },
         "overrides": []
       },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 6
+      },
+      "id": 2,
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false,
+          "calcs": []
         },
-        "colorMode": "value",
-        "graphMode": "area",
-        "textMode": "auto",
-        "justifyMode": "auto"
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -161,12 +194,14 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "range": true,
+          "legendFormat": "last run",
           "expr": "sum(increase(traces_span_metrics_duration_sum{service_name=\"ocir-cleanup-cronjob\", span_name=\"ocir_cleanup.run\"}[25m])) / sum(increase(traces_span_metrics_duration_count{service_name=\"ocir-cleanup-cronjob\", span_name=\"ocir_cleanup.run\"}[25m]))",
-          "legendFormat": "last run"
+          "range": true,
+          "instant": false
         }
       ],
-      "id": 2
+      "title": "Last run duration",
+      "type": "timeseries"
     },
     {
       "type": "timeseries",

@@ -48,7 +48,23 @@
           "color": {
             "mode": "thresholds"
           },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanGaps": false,
+            "lineInterpolation": "linear",
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
           "mappings": [],
+          "noValue": "no data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -61,7 +77,9 @@
                 "value": 1
               }
             ]
-          }
+          },
+          "unit": "none",
+          "min": 0
         },
         "overrides": []
       },
@@ -69,22 +87,20 @@
         "x": 0,
         "y": 0,
         "w": 6,
-        "h": 4
+        "h": 6
       },
       "id": 1,
       "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false,
+          "calcs": []
         },
-        "textMode": "value"
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -93,14 +109,14 @@
             "uid": "mimir"
           },
           "editorMode": "code",
+          "refId": "A",
           "expr": "sum(max by (image) (last_over_time(image_scan{severity=\"failed\"}[26h]))) or vector(0)",
-          "instant": true,
-          "range": false,
-          "refId": "A"
+          "range": true,
+          "instant": false
         }
       ],
       "title": "Failed scans",
-      "type": "stat"
+      "type": "timeseries"
     },
     {
       "datasource": {
@@ -111,9 +127,25 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "thresholds"
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanGaps": false,
+            "lineInterpolation": "linear",
+            "thresholdsStyle": {
+              "mode": "off"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
           },
           "mappings": [],
+          "noValue": "no data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -122,7 +154,9 @@
                 "value": null
               }
             ]
-          }
+          },
+          "unit": "none",
+          "min": 0
         },
         "overrides": []
       },
@@ -130,22 +164,20 @@
         "x": 6,
         "y": 0,
         "w": 6,
-        "h": 4
+        "h": 6
       },
       "id": 2,
       "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false,
+          "calcs": []
         },
-        "textMode": "value"
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -154,14 +186,14 @@
             "uid": "mimir"
           },
           "editorMode": "code",
+          "refId": "A",
           "expr": "count(max by (image) (last_over_time(image_scan{severity=\"failed\"}[26h]))) or vector(0)",
-          "instant": true,
-          "range": false,
-          "refId": "A"
+          "range": true,
+          "instant": false
         }
       ],
       "title": "Images scanned",
-      "type": "stat"
+      "type": "timeseries"
     },
     {
       "datasource": {
@@ -174,7 +206,23 @@
           "color": {
             "mode": "thresholds"
           },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanGaps": false,
+            "lineInterpolation": "linear",
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
           "mappings": [],
+          "noValue": "no data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -187,7 +235,9 @@
                 "value": 1
               }
             ]
-          }
+          },
+          "unit": "none",
+          "min": 0
         },
         "overrides": []
       },
@@ -195,22 +245,20 @@
         "x": 12,
         "y": 0,
         "w": 6,
-        "h": 4
+        "h": 6
       },
       "id": 3,
       "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false,
+          "calcs": []
         },
-        "textMode": "value"
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -219,14 +267,14 @@
             "uid": "mimir"
           },
           "editorMode": "code",
+          "refId": "A",
           "expr": "sum(max by (image) (last_over_time(image_scan{severity=\"critical\"}[26h]))) or vector(0)",
-          "instant": true,
-          "range": false,
-          "refId": "A"
+          "range": true,
+          "instant": false
         }
       ],
       "title": "Critical (all images)",
-      "type": "stat"
+      "type": "timeseries"
     },
     {
       "datasource": {
@@ -237,9 +285,25 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "thresholds"
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanGaps": false,
+            "lineInterpolation": "linear",
+            "thresholdsStyle": {
+              "mode": "off"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
           },
           "mappings": [],
+          "noValue": "no data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -248,7 +312,9 @@
                 "value": null
               }
             ]
-          }
+          },
+          "unit": "none",
+          "min": 0
         },
         "overrides": []
       },
@@ -256,22 +322,20 @@
         "x": 18,
         "y": 0,
         "w": 6,
-        "h": 4
+        "h": 6
       },
       "id": 4,
       "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false,
+          "calcs": []
         },
-        "textMode": "value"
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -280,32 +344,44 @@
             "uid": "mimir"
           },
           "editorMode": "code",
+          "refId": "A",
           "expr": "sum(max by (image) (last_over_time(image_scan{severity=\"high\"}[26h]))) or vector(0)",
-          "instant": true,
-          "range": false,
-          "refId": "A"
+          "range": true,
+          "instant": false
         }
       ],
       "title": "High (all images)",
-      "type": "stat"
+      "type": "timeseries"
     },
     {
-      "type": "stat",
-      "title": "Span success rate",
-      "description": "Share of the scanner's spans that did not end in error over the selected range (span metrics). The scan runs once a day, so the range must cover a run (the default is 7 days).",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
       },
-      "gridPos": {
-        "x": 0,
-        "y": 4,
-        "w": 12,
-        "h": 6
-      },
+      "description": "Share of the scanner's spans that did not end in error over a rolling 26 hour window (span metrics). The scan runs once a day, so the range must cover a run (the default is 7 days).",
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanGaps": false,
+            "lineInterpolation": "linear",
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0.9
+          },
+          "mappings": [],
+          "noValue": "no data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -323,27 +399,30 @@
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          },
-          "min": 0,
+          "unit": "percentunit",
           "max": 1,
           "decimals": 2
         },
         "overrides": []
       },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 12,
+        "h": 6
+      },
+      "id": 5,
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false,
+          "calcs": []
         },
-        "colorMode": "value",
-        "graphMode": "area",
-        "textMode": "auto",
-        "justifyMode": "auto"
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -353,30 +432,43 @@
             "uid": "mimir"
           },
           "editorMode": "code",
+          "legendFormat": "success rate",
+          "expr": "sum(increase(traces_span_metrics_calls{service_name=\"security-scanner\", status_code!=\"STATUS_CODE_ERROR\"}[26h])) / sum(increase(traces_span_metrics_calls{service_name=\"security-scanner\"}[26h]))",
           "range": true,
-          "expr": "sum(increase(traces_span_metrics_calls{service_name=\"security-scanner\", status_code!=\"STATUS_CODE_ERROR\"}[$__range])) / sum(increase(traces_span_metrics_calls{service_name=\"security-scanner\"}[$__range]))",
-          "legendFormat": "success rate"
+          "instant": false
         }
       ],
-      "id": 5
+      "title": "Span success rate",
+      "type": "timeseries"
     },
     {
-      "type": "stat",
-      "title": "Run duration (average)",
-      "description": "Average duration of scan.run in the selected range, from the span metrics' duration sum and count (not capped at 15 s like the buckets).",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
       },
-      "gridPos": {
-        "x": 12,
-        "y": 4,
-        "w": 12,
-        "h": 6
-      },
+      "description": "Average duration of scan.run in the selected range, from the span metrics' duration sum and count (not capped at 15 s like the buckets).",
       "fieldConfig": {
         "defaults": {
-          "unit": "ms",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanGaps": false,
+            "lineInterpolation": "linear",
+            "thresholdsStyle": {
+              "mode": "off"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "mappings": [],
+          "noValue": "no data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -386,25 +478,30 @@
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          },
+          "unit": "ms",
+          "min": 0,
           "decimals": 0
         },
         "overrides": []
       },
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 12,
+        "h": 6
+      },
+      "id": 6,
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false,
+          "calcs": []
         },
-        "colorMode": "value",
-        "graphMode": "area",
-        "textMode": "auto",
-        "justifyMode": "auto"
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -414,12 +511,14 @@
             "uid": "mimir"
           },
           "editorMode": "code",
+          "legendFormat": "run duration",
+          "expr": "sum(increase(traces_span_metrics_duration_sum{service_name=\"security-scanner\", span_name=\"scan.run\"}[26h])) / sum(increase(traces_span_metrics_duration_count{service_name=\"security-scanner\", span_name=\"scan.run\"}[26h]))",
           "range": true,
-          "expr": "sum(increase(traces_span_metrics_duration_sum{service_name=\"security-scanner\", span_name=\"scan.run\"}[$__range])) / sum(increase(traces_span_metrics_duration_count{service_name=\"security-scanner\", span_name=\"scan.run\"}[$__range]))",
-          "legendFormat": "run duration"
+          "instant": false
         }
       ],
-      "id": 6
+      "title": "Run duration (average)",
+      "type": "timeseries"
     },
     {
       "datasource": {
@@ -451,7 +550,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 10,
+        "y": 12,
         "w": 8,
         "h": 9
       },
@@ -529,7 +628,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 10,
+        "y": 12,
         "w": 16,
         "h": 9
       },
@@ -620,7 +719,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 19,
+        "y": 21,
         "w": 24,
         "h": 8
       },
@@ -663,7 +762,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 29,
         "w": 12,
         "h": 9
       },
@@ -697,7 +796,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 27,
+        "y": 29,
         "w": 12,
         "h": 9
       },
