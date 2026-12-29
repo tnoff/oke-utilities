@@ -606,3 +606,42 @@ func TestTheLoopAnnouncesTracingAndExportsOnStop(t *testing.T) {
 		t.Fatalf("log %q", logs.String())
 	}
 }
+
+func TestOnlyTheThirdFailureInARowIsMarkedExhaustedAndASuccessStartsTheCountOver(t *testing.T) {
+	good := ok(rpstFor("a", testNow, testNow+3*3600))
+	bad := reply{status: 503, body: "down"}
+	// fail, fail, ok, fail, fail, fail, fail
+	sidecar, _, _ := newTestSidecar(t, bad, bad, good, bad, bad, bad, bad)
+	want := []bool{false, false, false, false, false, true, true}
+	for i, exhausted := range want {
+		c := newCollector(t)
+		tracing := newTestTracer(t, c)
+		sidecar.tracer = tracing
+		_, _ = sidecar.refreshOnce()
+		tracing.shutdown()
+		_, has := attrs(t, decode(t, c).spans[spanRefresh])["exhausted"]
+		if has != exhausted {
+			t.Fatalf("refresh %d: exhausted set = %v, want %v", i+1, has, exhausted)
+		}
+	}
+}
+
+func TestTheLastTryOfAOnceRunIsExhaustedSoACanaryFailureIsSeenOnTheSpanMetrics(t *testing.T) {
+	c := newCollector(t)
+	bad := reply{status: 503, body: "down"}
+	sidecar, _, _ := newTestSidecar(t, bad, bad, bad)
+	sidecar.sleep = func(context.Context, float64) {}
+	tracing := newTestTracer(t, c)
+	sidecar.tracer = tracing
+	if err := sidecar.runOnce(context.Background()); err == nil {
+		t.Fatal("want an error")
+	}
+	tracing.shutdown()
+	exhausted := 0
+	for _, body := range c.posts() {
+		exhausted += strings.Count(string(body), `"key":"exhausted"`)
+	}
+	if exhausted != 1 {
+		t.Fatalf("%d spans marked exhausted, want 1 (the third try)", exhausted)
+	}
+}
