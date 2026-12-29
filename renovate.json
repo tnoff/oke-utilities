@@ -22,6 +22,16 @@
       "additionalBranchPrefix": "dev-"
     },
     {
+      "description": "Trivy is baked into the scan image from its release tarball, so it is a runtime dependency and tracked by custom.regex, which the shared python preset leaves unprefixed. Without this rule the update skips ci.yml's bump-version job (gated on renovate/dev-*) and the new scanner never cuts a release. It also carries nearly all of the image's own Go-module CVEs, so lagging here shows up directly in the vulnerability report.",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchPackageNames": [
+        "aquasecurity/trivy"
+      ],
+      "additionalBranchPrefix": "dev-"
+    },
+    {
       "description": "oke-scanner-core is a runtime dependency of scan, secret_age, ocir_cleanup, audit_watch and jwks_publisher, pinned to this repo's own core-vX.Y.Z tag tarball. Like dappertable it is tracked by custom.regex, which the shared python preset leaves unprefixed, so without this rule the update skips ci.yml's bump-version job (gated on renovate/dev-*) and the dependents never cut a release. All the pins share one depName, so they land in ONE PR and stay on the same tag, which tox needs (it installs them all in one env).",
       "matchManagers": [
         "custom.regex"
@@ -33,6 +43,16 @@
     }
   ],
   "customManagers": [
+    {
+      "description": "Track the Trivy pin in the scan Dockerfile. The dockerfile manager only reads FROM and image references, not an ARG handed to an install script, so the pin sat on v0.70.0 untouched while Trivy reached v0.77.0. depName and datasource come from the `# renovate:` comment above the ARG.",
+      "customType": "regex",
+      "fileMatch": [
+        "^packages/scan/Dockerfile$"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+ARG TRIVY_VERSION=(?<currentValue>\\S+)"
+      ]
+    },
     {
       "description": "Track the dappertable tarball pin (pep621 cannot version a plain archive URL)",
       "customType": "regex",

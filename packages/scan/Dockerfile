@@ -4,8 +4,13 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends curl ca-certificates && \
     rm -rf /var/lib/apt/lists/*
 
-ARG TRIVY_VERSION=v0.70.0
-RUN curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | \
+# Trivy ships its own Go dependencies, so most of what the vulnerability scan
+# reports against this image is the trivy binary itself. Keep it current: the
+# renovate comment below is what makes Renovate see this pin (the dockerfile
+# manager does not read an ARG fed to an install script).
+# renovate: datasource=github-releases depName=aquasecurity/trivy
+ARG TRIVY_VERSION=v0.77.0
+RUN curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/${TRIVY_VERSION}/contrib/install.sh | \
     sh -s -- -b /usr/local/bin ${TRIVY_VERSION}
 
 
