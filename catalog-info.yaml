@@ -60,6 +60,7 @@ metadata:
   # invented for them.
 spec:
   type: library
+  system: shared-libraries
   owner: group:default/admin
   lifecycle: production
   dependsOn:
@@ -82,6 +83,7 @@ metadata:
     its own -- packages/core, installed alongside whichever package actually ships.
 spec:
   type: library
+  system: shared-libraries
   owner: group:default/admin
   lifecycle: production
 ---
@@ -97,6 +99,7 @@ metadata:
     tracker" section for the feature itself.
 spec:
   type: library
+  system: shared-libraries
   owner: group:default/admin
   lifecycle: production
   dependsOn:
@@ -119,6 +122,7 @@ metadata:
     CronJob genuinely enables OTLP metrics + logs).
 spec:
   type: library
+  system: shared-libraries
   owner: group:default/admin
   lifecycle: production
   dependsOn:
@@ -142,6 +146,7 @@ metadata:
     publisher" section.
 spec:
   type: library
+  system: shared-libraries
   # experimental until the image is pushed and the CronJob runs in docker-apps; the
   # consumesApis edge to image-bump is added with the release job that triggers it.
   owner: group:default/admin
