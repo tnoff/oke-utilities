@@ -37,22 +37,34 @@
   },
   "panels": [
     {
-      "type": "stat",
-      "title": "Span success rate",
-      "description": "Share of audit-watch's spans that did not end in error over the selected range (span metrics). Runs are every 10 minutes, so this is a ratio of increases over the whole range, not a 5m rate.",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
       },
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 12,
-        "h": 6
-      },
+      "description": "Share of audit-watch's spans that did not end in error over a rolling hour window (span metrics). Runs are every 10 minutes, so this is a ratio of increases over a rolling hour window, not a 5m rate.",
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanGaps": false,
+            "lineInterpolation": "linear",
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0.9
+          },
+          "mappings": [],
+          "noValue": "no data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -70,27 +82,30 @@
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          },
-          "min": 0,
+          "unit": "percentunit",
           "max": 1,
           "decimals": 2
         },
         "overrides": []
       },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 6
+      },
+      "id": 1,
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false,
+          "calcs": []
         },
-        "colorMode": "value",
-        "graphMode": "area",
-        "textMode": "auto",
-        "justifyMode": "auto"
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -100,30 +115,43 @@
             "uid": "mimir"
           },
           "editorMode": "code",
+          "legendFormat": "success rate",
+          "expr": "sum(increase(traces_span_metrics_calls{service_name=\"audit-watch\", status_code!=\"STATUS_CODE_ERROR\"}[1h])) / sum(increase(traces_span_metrics_calls{service_name=\"audit-watch\"}[1h]))",
           "range": true,
-          "expr": "sum(increase(traces_span_metrics_calls{service_name=\"audit-watch\", status_code!=\"STATUS_CODE_ERROR\"}[$__range])) / sum(increase(traces_span_metrics_calls{service_name=\"audit-watch\"}[$__range]))",
-          "legendFormat": "success rate"
+          "instant": false
         }
       ],
-      "id": 1
+      "title": "Span success rate",
+      "type": "timeseries"
     },
     {
-      "type": "stat",
-      "title": "Flagged events (24h)",
-      "description": "Refused calls (DENIED) and writes that are not known OKE writes (UNEXPECTED_WRITE) found in the OCI Audit log, from the warning lines. The Audit Watch Flagged alert fires on the same lines.",
       "datasource": {
         "type": "loki",
         "uid": "P8E80F9AEF21F6940"
       },
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 12,
-        "h": 6
-      },
+      "description": "Refused calls (DENIED) and writes that are not known OKE writes (UNEXPECTED_WRITE) found in the OCI Audit log, from the warning lines. The Audit Watch Flagged alert fires on the same lines.",
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanGaps": false,
+            "lineInterpolation": "linear",
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "mappings": [],
+          "noValue": "no data",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -137,25 +165,30 @@
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          },
+          "unit": "none",
+          "min": 0,
           "decimals": 0
         },
         "overrides": []
       },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 6
+      },
+      "id": 2,
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false,
+          "calcs": []
         },
-        "colorMode": "value",
-        "graphMode": "area",
-        "textMode": "auto",
-        "justifyMode": "auto"
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -165,10 +198,11 @@
             "uid": "P8E80F9AEF21F6940"
           },
           "expr": "sum(count_over_time({service_name=\"audit-watch\"} |~ `audit-watch (DENIED|UNEXPECTED_WRITE)` [24h]))",
-          "queryType": "instant"
+          "queryType": "range"
         }
       ],
-      "id": 2
+      "title": "Flagged events (24h)",
+      "type": "timeseries"
     },
     {
       "type": "timeseries",
