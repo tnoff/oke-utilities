@@ -127,7 +127,7 @@
     {
       "datasource": {
         "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "uid": "loki"
       },
       "description": "Refused calls (DENIED) and writes that are not known OKE writes (UNEXPECTED_WRITE) found in the OCI Audit log, from the warning lines. The Audit Watch Flagged alert fires on the same lines.",
       "fieldConfig": {
@@ -195,7 +195,7 @@
           "refId": "A",
           "datasource": {
             "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
+            "uid": "loki"
           },
           "expr": "sum(count_over_time({service_name=\"audit-watch\"} |~ `audit-watch (DENIED|UNEXPECTED_WRITE)` [24h]))",
           "queryType": "range"
@@ -357,7 +357,7 @@
       "description": "WARN and above from audit-watch (Loki).",
       "datasource": {
         "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "uid": "loki"
       },
       "gridPos": {
         "x": 12,
@@ -375,7 +375,7 @@
           "refId": "A",
           "datasource": {
             "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
+            "uid": "loki"
           },
           "expr": "{service_name=\"audit-watch\"} | severity_text=~\"WARN|ERROR|FATAL\"",
           "queryType": "range"
@@ -389,7 +389,7 @@
       "description": "The warning lines the Audit Watch Flagged alert matches: operation, status, source IP and method. Events from resource principals carry no principal name, so match the IP to a pod.",
       "datasource": {
         "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "uid": "loki"
       },
       "gridPos": {
         "x": 0,
@@ -407,7 +407,7 @@
           "refId": "A",
           "datasource": {
             "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
+            "uid": "loki"
           },
           "expr": "{service_name=\"audit-watch\"} |~ `audit-watch (DENIED|UNEXPECTED_WRITE|summary)`",
           "queryType": "range"

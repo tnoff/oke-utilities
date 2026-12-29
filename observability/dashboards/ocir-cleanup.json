@@ -294,7 +294,7 @@
       "description": "WARN and above from ocir-cleanup (Loki).",
       "datasource": {
         "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "uid": "loki"
       },
       "gridPos": {
         "x": 12,
@@ -312,7 +312,7 @@
           "refId": "A",
           "datasource": {
             "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
+            "uid": "loki"
           },
           "expr": "{service_name=\"ocir-cleanup-cronjob\"} | severity_text=~\"WARN|ERROR|FATAL\"",
           "queryType": "range"

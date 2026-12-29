@@ -792,7 +792,7 @@
       "description": "WARN and above from the scanner (Loki), including failed and timed-out image scans.",
       "datasource": {
         "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "uid": "loki"
       },
       "gridPos": {
         "x": 12,
@@ -810,7 +810,7 @@
           "refId": "A",
           "datasource": {
             "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
+            "uid": "loki"
           },
           "expr": "{service_name=\"security-scanner\"} | severity_text=~\"WARN|ERROR|FATAL\"",
           "queryType": "range"

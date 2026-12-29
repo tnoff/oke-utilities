@@ -5,7 +5,7 @@
   "type": "timeseries",
   "datasource": {
     "type": "loki",
-    "uid": "P8E80F9AEF21F6940"
+    "uid": "loki"
   },
   "fieldConfig": {
     "defaults": {
@@ -41,7 +41,7 @@
       "refId": "A",
       "datasource": {
         "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "uid": "loki"
       },
       "expr": "sum(count_over_time({service_name=\"rpst-sidecar\", k8s_namespace_name=~\"$namespaces\"} |= `RPST exchange failed` [5m])) or vector(0)",
       "queryType": "range",
