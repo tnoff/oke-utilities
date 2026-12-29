@@ -5,6 +5,12 @@ All notable changes to `oke-scan` (`packages/scan`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2] - 2026-12-29
+
+### Changed
+
+- Trivy in the image moves from v0.70.0 to v0.77.0. Trivy's own Go dependencies make up nearly all of the image's vulnerability findings (including a CRITICAL in `grpc-gateway/v2`), and Renovate never saw the pin, because it is an `ARG` passed to an install script rather than a `FROM` line. A regex manager now tracks it, on the `dev-` prefix so each Trivy bump cuts a release. The install script is also fetched from the pinned release tag instead of `main`. The flags the scanner passes (`--download-db-only`, `--skip-db-update`, `--ignore-unfixed`, `--scanners`, `--platform`, `--format json`) all exist in v0.77.0.
+
 ## [0.4.1] - 2026-12-21
 
 ### Changed
