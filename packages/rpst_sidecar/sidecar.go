@@ -25,6 +25,10 @@ const (
 	// --once makes this many exchange attempts before it gives up.
 	onceAttempts = 3
 
+	// A refresh that fails as the Nth failure in a row or later carries exhausted=true on its span: the retries
+	// did not absorb it. It is the same count as --once's tries, so the last try of a --once run is the first.
+	exhaustedAfter = onceAttempts
+
 	// --check fails when the token has less than this many seconds left.
 	checkMinRemaining = 60
 )
@@ -131,8 +135,10 @@ type Sidecar struct {
 	tracer *tracer
 	// The span of the latest refresh (nil when tracing is off), so the lines written about its outcome carry its ids.
 	lastRefresh *span
-	jitter      func(float64) float64
-	sleep       func(context.Context, float64)
+	// Failed refreshes since the last good one, this process only.
+	failures int
+	jitter   func(float64) float64
+	sleep    func(context.Context, float64)
 }
 
 func newSidecar(cfg Config, key *rsa.PrivateKey, client *http.Client) (*Sidecar, error) {
@@ -160,8 +166,15 @@ func (s *Sidecar) refreshOnce() (float64, error) {
 	delay, outcome, err := s.refresh(refresh)
 	refresh.set("outcome", outcome)
 	if err != nil {
+		s.failures++
+		if s.failures >= exhaustedAfter {
+			// Span metrics carry this as a label, so an alert can tell a failure the next try fixed (no label)
+			// from one that was not. Absent, never "false", so healthy series gain nothing.
+			refresh.set("exhausted", "true")
+		}
 		refresh.fail(err.Error())
 	} else {
+		s.failures = 0
 		refresh.succeed()
 	}
 	refresh.finish()

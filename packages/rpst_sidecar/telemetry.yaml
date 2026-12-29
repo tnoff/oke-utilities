@@ -26,6 +26,9 @@ spans:
     kind: client
   rpst_sidecar.refresh:
     attributes:
+      exhausted:
+        values:
+        - "true"
       lifetime_minutes:
         unbounded: the token's lifetime in minutes, normally the requested 180; span attribute only, never a metric label
       namespace:
@@ -43,5 +46,6 @@ spans:
         max_values: 50
     description: One refresh, the exchange and the write of `rpst` and `private.pem` (every
       refresh of the loop, or the single run of `--once`). `outcome` says how it ended; `lifetime_minutes`
-      is set only on success. Off unless `OTLP_TRACES_ENABLED` is true. Error status on any failure
+      is set only on success; `exhausted` is set only on a failure that is the 3rd in a row (the last try of a `--once`
+      run, the third failure of a loop) and is never `false`. Off unless `OTLP_TRACES_ENABLED` is true. Error status on any failure
     kind: internal
