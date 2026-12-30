@@ -23,7 +23,7 @@
         "type": "query",
         "datasource": {
           "type": "loki",
-          "uid": "P8E80F9AEF21F6940"
+          "uid": "loki"
         },
         "query": {
           "query": "label_values({service_name=\"rpst-sidecar\"}, k8s_namespace_name)",
@@ -157,7 +157,7 @@
     {
       "datasource": {
         "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "uid": "loki"
       },
       "description": "Failed token exchanges in the last hour (log lines 'RPST exchange failed ...'). One failed attempt is retried with backoff; the RPST Exchange Failing alert fires from attempt 8.",
       "fieldConfig": {
@@ -225,7 +225,7 @@
           "refId": "A",
           "datasource": {
             "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
+            "uid": "loki"
           },
           "expr": "sum(count_over_time({service_name=\"rpst-sidecar\"} |= `RPST exchange failed` [1h]))",
           "queryType": "range"
@@ -237,7 +237,7 @@
     {
       "datasource": {
         "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "uid": "loki"
       },
       "description": "Tokens the sidecars issued in the last hour (log lines 'rpst issued ...'), across all pods. A token lasts 3h and is refreshed at half, so every sidecar issues about one per 90 minutes.",
       "fieldConfig": {
@@ -301,7 +301,7 @@
           "refId": "A",
           "datasource": {
             "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
+            "uid": "loki"
           },
           "expr": "sum(count_over_time({service_name=\"rpst-sidecar\"} |= `rpst issued` [1h]))",
           "queryType": "range"
@@ -313,7 +313,7 @@
     {
       "datasource": {
         "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "uid": "loki"
       },
       "description": "WARN and above lines from the sidecars in the last hour, including their own log-export failures (those are written to stdout only and are not here).",
       "fieldConfig": {
@@ -381,7 +381,7 @@
           "refId": "A",
           "datasource": {
             "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
+            "uid": "loki"
           },
           "expr": "sum(count_over_time({service_name=\"rpst-sidecar\"} | severity_text=~\"WARN|ERROR|FATAL\" [1h]))",
           "queryType": "range"
@@ -520,7 +520,7 @@
       "description": "WARN and above from the rpst sidecars (Loki).",
       "datasource": {
         "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "uid": "loki"
       },
       "gridPos": {
         "x": 0,
@@ -538,7 +538,7 @@
           "refId": "A",
           "datasource": {
             "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
+            "uid": "loki"
           },
           "expr": "{service_name=\"rpst-sidecar\"} | severity_text=~\"WARN|ERROR|FATAL\"",
           "queryType": "range"
@@ -552,7 +552,7 @@
       "description": "Every line the sidecars shipped over OTLP (startup, issued, next refresh).",
       "datasource": {
         "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "uid": "loki"
       },
       "gridPos": {
         "x": 12,
@@ -570,7 +570,7 @@
           "refId": "A",
           "datasource": {
             "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
+            "uid": "loki"
           },
           "expr": "{service_name=\"rpst-sidecar\"}",
           "queryType": "range"

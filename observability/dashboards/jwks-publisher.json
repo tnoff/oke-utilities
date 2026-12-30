@@ -127,7 +127,7 @@
     {
       "datasource": {
         "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "uid": "loki"
       },
       "description": "Times the publisher found the hosted key set different from the cluster's, or unreadable, and replaced it (log lines). Expected after a signing-key rotation; otherwise something wrote the bucket. The JWKS Hosted Key Set Changed alert fires on the same lines.",
       "fieldConfig": {
@@ -195,7 +195,7 @@
           "refId": "A",
           "datasource": {
             "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
+            "uid": "loki"
           },
           "expr": "sum(count_over_time({service_name=\"jwks-publisher\"} |~ `Hosted key set (differs from the cluster|is not a valid key set)` [24h]))",
           "queryType": "range"
@@ -357,7 +357,7 @@
       "description": "WARN and above from the JWKS publisher (Loki).",
       "datasource": {
         "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "uid": "loki"
       },
       "gridPos": {
         "x": 12,
@@ -375,7 +375,7 @@
           "refId": "A",
           "datasource": {
             "type": "loki",
-            "uid": "P8E80F9AEF21F6940"
+            "uid": "loki"
           },
           "expr": "{service_name=\"jwks-publisher\"} | severity_text=~\"WARN|ERROR|FATAL\"",
           "queryType": "range"

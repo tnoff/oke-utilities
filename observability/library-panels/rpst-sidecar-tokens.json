@@ -5,7 +5,7 @@
   "type": "timeseries",
   "datasource": {
     "type": "loki",
-    "uid": "P8E80F9AEF21F6940"
+    "uid": "loki"
   },
   "fieldConfig": {
     "defaults": {
@@ -37,7 +37,7 @@
       "refId": "A",
       "datasource": {
         "type": "loki",
-        "uid": "P8E80F9AEF21F6940"
+        "uid": "loki"
       },
       "expr": "sum by (sa) (count_over_time({service_name=\"rpst-sidecar\", k8s_namespace_name=~\"$namespaces\"} |= `rpst issued` | regexp `service_account=(?P<sa>\\S+)` [3h]))",
       "queryType": "range",
