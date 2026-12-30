@@ -824,38 +824,43 @@ spec:
                 type: query
     # Replaces RPST Sidecar Span Success Rate Low (#290), which paged on every failed try even when the retry a second later
     # succeeded: each try is its own error span and the sidecars emit only ~25 spans per 30m, so one IDCS timeout read as
-    # ~92% success (12-24, 12-29). The span metrics carry no pod or ServiceAccount, so "a failure the next try did not fix"
-    # cannot be told from a blip there; the log lines can. Both lines below are what is logged once the retries are used up:
-    # a loop that failed 3 times running (RPST Exchange Failing is the louder alert at 8), and a --once run (rpst-canary,
-    # CronJob sidecars) that used all 3 tries. A failure that the next try fixed logs "(attempt 1)" or "on try N of 3" only.
+    # ~92% success (12-24, 12-29). The sidecar (0.7.0) now sets exhausted=true on a refresh span that is the 3rd failure in
+    # a row (a loop that failed 3 times running, or the last try of a --once run: rpst-canary, CronJob sidecars), so the
+    # span metrics can tell a failure the next try fixed from one it did not. The collector keeps exhausted and namespace as
+    # span_metrics dimensions; a series with exhausted="true" only exists for the 30m (metrics_expiration) after such a span,
+    # so its presence is the signal. increase() would miss the first one: a new counter starts at 1.
     - uid: oke-utilities-rpst-retries-exhausted
       title: RPST Exchange Retries Exhausted
       condition: C
       for: 0s
-      # No matching lines is the normal state.
+      # No series is the normal state.
       noDataState: OK
       execErrState: KeepLast
       notificationSettings:
         receiver: Discord
       labels:
-        system: '{{ if or (eq $labels.k8s_namespace_name "discord") (eq $labels.k8s_namespace_name "discord-redis") }}discord{{ else if eq $labels.k8s_namespace_name "hathor" }}hathor{{ else if eq $labels.k8s_namespace_name "backstage" }}backstage{{ else if eq $labels.k8s_namespace_name "monitoring" }}monitoring{{ else if eq $labels.k8s_namespace_name "security-scanner" }}oke-utilities{{ else }}workload-federation{{ end }}'
+        system: '{{ if or (eq $labels.namespace "discord") (eq $labels.namespace "discord-redis") }}discord{{ else if eq $labels.namespace "hathor" }}hathor{{ else if eq $labels.namespace "backstage" }}backstage{{ else if eq $labels.namespace "monitoring" }}monitoring{{ else if eq $labels.namespace "security-scanner" }}oke-utilities{{ else }}workload-federation{{ end }}'
         component: rpst-sidecar
       annotations:
         __dashboardUid__: oke-rpst-sidecar
         __panelId__: "6"
-        summary: An rpst sidecar in {{ $labels.k8s_namespace_name }} failed its exchange and its retries did not fix it
+        summary: An rpst sidecar in {{ $labels.namespace }} failed its exchange and its retries did not fix it
         description: >-
-          A sidecar in the {{ $labels.k8s_namespace_name }} namespace failed 3 exchanges in a row (a long-running pod) or used all 3 tries of a --once run (rpst-canary, a CronJob sidecar) in the last 30 minutes. One failed try that the next try fixed does not alert: those still show as error spans on the RPST Sidecar dashboard. The sidecar log line names the pod and ServiceAccount and carries the HTTP status: 401 usually means the JWKS or the trust (see docs/k8s-workload-federation.md in terraform-admin, failure table), 400 the trust or exchange app, a timeout the identity domain or the network. RPST Exchange Failing is the louder alert for a pod that keeps failing.
+          A sidecar in the {{ $labels.namespace }} namespace failed 3 exchanges in a row (a long-running pod) or used all 3 tries of a --once run (rpst-canary, a CronJob sidecar) in the last 30 minutes. One failed try that the next try fixed does not alert: those still show as error spans on the RPST Sidecar dashboard. The error spans in Tempo (service rpst-sidecar, exhausted=true) and the sidecar log line name the pod and ServiceAccount and carry the HTTP status: 401 usually means the JWKS or the trust (see docs/k8s-workload-federation.md in terraform-admin, failure table), 400 the trust or exchange app, a timeout the identity domain or the network. RPST Exchange Failing is the louder alert for a pod that keeps failing.
       data:
         - refId: A
-          datasourceUid: loki
-          relativeTimeRange: {from: 1800, to: 0}
+          datasourceUid: mimir
+          relativeTimeRange: {from: 600, to: 0}
           model:
             refId: A
-            datasource: {type: loki, uid: loki}
+            datasource: {type: prometheus, uid: mimir}
             editorMode: code
-            queryType: instant
-            expr: sum by (k8s_namespace_name) (count_over_time({service_name="rpst-sidecar"} |~ `RPST exchange failed(\s\(attempt ([3-9]|[1-9][0-9]+)\)|:\s)` [30m]))
+            instant: true
+            range: false
+            intervalMs: 2000
+            maxDataPoints: 43200
+            legendFormat: '{{namespace}}'
+            expr: sum by (namespace) (traces_span_metrics_calls{service_name="rpst-sidecar", span_name="rpst_sidecar.refresh", exhausted="true"})
         - refId: C
           datasourceUid: __expr__
           relativeTimeRange: {from: 0, to: 0}
