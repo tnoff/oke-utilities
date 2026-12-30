@@ -2,3 +2,5 @@
 # traces_span_metrics_* series; this repo declares that so the lint checks the panels below against it.
 span_metrics:
   enabled: true
+  # Set only on the rpst sidecar's refresh span (exhausted on a 3rd failure in a row); the collector keeps both as dimensions.
+  extra_labels: [exhausted, namespace]
