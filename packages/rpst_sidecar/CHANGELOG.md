@@ -5,6 +5,12 @@ All notable changes to `rpst-sidecar` (`packages/rpst_sidecar`) are documented i
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-29
+
+### Changed
+
+- A refresh span now carries `exhausted="true"` when it fails as the 3rd failure in a row: the third failed exchange of a loop, or the last try of a `--once` run (which makes 3). It is set only then, never `false`, so a failure that the next try fixed has no label. The collector can then turn it into a span-metrics label, and an alert can fire on a failure that the retries did not absorb without reading logs: span metrics carry no pod or ServiceAccount, so they could not tell that failure from one that recovered a second later (the 12-24 and 12-29 pages). The count restarts on the first good refresh and lives in the process, so a restarted sidecar starts at 0.
+
 ## [0.6.0] - 2026-12-27
 
 ### Changed

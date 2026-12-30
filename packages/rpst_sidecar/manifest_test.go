@@ -76,6 +76,19 @@ func TestTheManifestDeclaresExactlyTheSpansTheSidecarEmits(t *testing.T) {
 	}
 }
 
+// failureOnlyAttributes are declared but never set by a good refresh, which is the scenario the next test runs.
+var failureOnlyAttributes = map[string]bool{"exhausted": true}
+
+func withoutFailureOnly(listed []string) []string {
+	var out []string
+	for _, name := range listed {
+		if !failureOnlyAttributes[name] {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
 func TestTheManifestListsTheAttributesARefreshReallySets(t *testing.T) {
 	c := newCollector(t)
 	sidecar, _, _ := newTestSidecar(t, ok(rpstFor("a", testNow, testNow+3*3600)))
@@ -89,7 +102,7 @@ func TestTheManifestListsTheAttributesARefreshReallySets(t *testing.T) {
 	declared := declaredSpans(t)
 	for name, span := range decode(t, c).spans {
 		emitted := sortedKeys(attrs(t, span))
-		listed := append([]string(nil), declared[name]...)
+		listed := withoutFailureOnly(declared[name])
 		sort.Strings(listed)
 		if strings.Join(emitted, ",") != strings.Join(listed, ",") {
 			t.Errorf("%s: the span sets %v, telemetry.yaml lists %v", name, emitted, listed)
@@ -169,5 +182,24 @@ func TestTheCanaryFailureLineKeepsItsColon(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), " - ERROR - RPST exchange failed: ") {
 		t.Fatalf("log %q", logs.String())
+	}
+}
+
+func TestTheManifestListsTheExhaustedAttributeAFailedRefreshSets(t *testing.T) {
+	c := newCollector(t)
+	sidecar, _, _ := newTestSidecar(t, repeat(reply{status: 503, body: "down"}, exhaustedAfter)...)
+	tracing := newTestTracer(t, c)
+	sidecar.tracer = tracing
+	for i := 0; i < exhaustedAfter; i++ {
+		_, _ = sidecar.refreshOnce()
+	}
+	tracing.shutdown()
+
+	listed := declaredSpans(t)[spanRefresh]
+	if !strings.Contains(strings.Join(listed, ","), "exhausted") {
+		t.Fatalf("telemetry.yaml lists %v for %s, not exhausted", listed, spanRefresh)
+	}
+	if got := attrs(t, decode(t, c).spans[spanRefresh])["exhausted"]; got != "true" {
+		t.Fatalf("exhausted = %v", got)
 	}
 }
