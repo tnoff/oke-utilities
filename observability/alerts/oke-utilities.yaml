@@ -10,197 +10,15 @@
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaAlertRuleGroup
 metadata:
-  name: oke-utilities
+  name: oke-utilities-rules
 spec:
-  name: oke-utilities
-  folderRef: oke-utilities
+  name: oke-utilities-rules
+  folderRef: system-oke-utilities
   interval: 1m
   instanceSelector:
     matchLabels:
       dashboards: grafana
   rules:
-    # The public key set that OCI verifies ServiceAccount tokens against was found different from the cluster's live one
-    # (tnoff/terraform#191). The publisher REPLACES the hosted file with the live set, so this fires once after something
-    # changed the file and once per legitimate signing-key rotation. A change that was not a rotation is the one thing
-    # worth investigating. Matches both "differs from the cluster's" and "is not a valid key set".
-    - uid: oke-utilities-jwks-key-set-changed
-      title: JWKS Hosted Key Set Changed
-      condition: C
-      for: 0s
-      # No matching lines is the normal state.
-      noDataState: OK
-      execErrState: KeepLast
-      notificationSettings:
-        receiver: Discord
-      labels:
-        system: workload-federation
-        component: jwks-publisher-cronjob
-      annotations:
-        __dashboardUid__: oke-jwks-publisher
-        __panelId__: "2"
-        summary: The hosted JWKS key set was replaced by the publisher
-        description: >-
-          The publisher found the public key set different from the cluster's in the last 15 minutes and replaced it. Expected after a cluster signing-key rotation; otherwise something wrote the bucket (anyone who can write it can mint ServiceAccount identities). Check the log line's added/removed kids, the bucket's object versions and audit events.
-      data:
-        - refId: A
-          datasourceUid: loki
-          relativeTimeRange: {from: 900, to: 0}
-          model:
-            refId: A
-            datasource: {type: loki, uid: loki}
-            editorMode: code
-            queryType: instant
-            expr: sum(count_over_time({service_name="jwks-publisher"} |~ `Hosted key set (differs from the cluster|is not a valid key set)` [15m]))
-        - refId: C
-          datasourceUid: __expr__
-          relativeTimeRange: {from: 0, to: 0}
-          model:
-            refId: C
-            type: threshold
-            expression: A
-            datasource: {type: __expr__, uid: __expr__}
-            conditions:
-              - evaluator: {type: gt, params: [0]}
-                operator: {type: and}
-                query: {params: [C]}
-                reducer: {type: last, params: []}
-                type: query
-    # ServiceAccount-token federation, consumer side (tnoff/terraform#191). The sidecar retries forever with 2s..120s
-    # backoff and a token lasts 3h (refreshed at half), so a broken exchange is invisible until the running token expires.
-    # Attempt 8 is about four minutes of consecutive failures; a blip that heals on its own never gets there.
-    - uid: oke-utilities-rpst-exchange-failing
-      title: RPST Exchange Failing
-      condition: C
-      for: 0s
-      # No matching lines is the normal state.
-      noDataState: OK
-      execErrState: KeepLast
-      notificationSettings:
-        receiver: Discord
-      labels:
-        # The sidecar runs in other systems' pods: the alert belongs to the system whose workload cannot get a token (the same
-        # namespace to system mapping as the cluster rules in docker-apps; a namespace with no system is workload-federation's).
-        system: '{{ if or (eq $labels.k8s_namespace_name "discord") (eq $labels.k8s_namespace_name "discord-redis") }}discord{{ else if eq $labels.k8s_namespace_name "hathor" }}hathor{{ else if eq $labels.k8s_namespace_name "backstage" }}backstage{{ else if eq $labels.k8s_namespace_name "monitoring" }}monitoring{{ else if eq $labels.k8s_namespace_name "security-scanner" }}oke-utilities{{ else }}workload-federation{{ end }}'
-        component: rpst-sidecar
-      annotations:
-        __dashboardUid__: oke-rpst-sidecar
-        __panelId__: "6"
-        summary: An rpst sidecar in {{ $labels.k8s_namespace_name }} cannot exchange its ServiceAccount token
-        description: >-
-          A sidecar in the {{ $labels.k8s_namespace_name }} namespace has failed 8+ times in a row in the last 10 minutes (one alert per namespace; the sidecar log line names the pod and ServiceAccount). Its workload keeps the old token until it expires (up to 3h), then loses OCI access. Read the sidecar log line for the HTTP status: 401 usually means the JWKS or the trust (see docs/k8s-workload-federation.md in terraform-admin, failure table), 400 the trust or exchange app, a timeout the network.
-      data:
-        - refId: A
-          datasourceUid: loki
-          relativeTimeRange: {from: 600, to: 0}
-          model:
-            refId: A
-            datasource: {type: loki, uid: loki}
-            editorMode: code
-            queryType: instant
-            expr: sum by (k8s_namespace_name) (count_over_time({service_name="rpst-sidecar"} |~ `RPST exchange failed \(attempt ([89]|[1-9][0-9]+)\)` [10m]))
-        - refId: C
-          datasourceUid: __expr__
-          relativeTimeRange: {from: 0, to: 0}
-          model:
-            refId: C
-            type: threshold
-            expression: A
-            datasource: {type: __expr__, uid: __expr__}
-            conditions:
-              - evaluator: {type: gt, params: [0]}
-                operator: {type: and}
-                query: {params: [C]}
-                reducer: {type: last, params: []}
-                type: query
-    - uid: oke-utilities-rpst-token-stale
-      title: RPST Token Not Refreshed
-      condition: C
-      for: 15m
-      # No matching series is the normal state. Only oke-utilities' own long-running workload is listed: other systems' ServiceAccounts
-      # are their own systems' rules (tnoff/docker-apps system-<name>-rpst-token-stale). A CronJob's sidecar issues once and goes away.
-      noDataState: OK
-      execErrState: KeepLast
-      notificationSettings:
-        receiver: Discord
-      labels:
-        # The sidecar runs in other systems' pods: the alert belongs to the system whose workload cannot get a token (the same
-        # namespace to system mapping as the cluster rules in docker-apps; a namespace with no system is workload-federation's).
-        system: oke-utilities
-        component: rpst-sidecar
-      annotations:
-        __dashboardUid__: oke-rpst-sidecar
-        __panelId__: "5"
-        summary: The rpst sidecar of {{ $labels.sa }} has not issued a token in 2h
-        description: >-
-          The sidecar of the {{ $labels.sa }} ServiceAccount (the secret-age-exporter Deployment in security-scanner, which exports the age and expiry of the tracked secrets) issued tokens before but none in the last 2 hours. It refreshes every 90 minutes and a token lasts 3 hours, so its workload loses OCI access about an hour after the last token unless the sidecar recovers. This catches a sidecar that stopped without logging a failure (a hung loop, a pod that lost its sidecar), which RPST Exchange Failing cannot see. kubectl -n security-scanner logs deploy/secret-age-exporter -c rpst-sidecar; deleting the pod is the quick fix. It also fires, up to 5 hours, when the workload was scaled down or removed on purpose.
-      data:
-        - refId: A
-          datasourceUid: loki
-          relativeTimeRange: {from: 600, to: 0}
-          model:
-            refId: A
-            datasource: {type: loki, uid: loki}
-            editorMode: code
-            queryType: instant
-            expr: sum by (sa) (count_over_time({service_name="rpst-sidecar", k8s_namespace_name="security-scanner"} |= `rpst issued` | regexp `service_account=(?P<sa>\S+)` | sa="secret-age-tracker" [3h] offset 2h)) unless sum by (sa) (count_over_time({service_name="rpst-sidecar", k8s_namespace_name="security-scanner"} |= `rpst issued` | regexp `service_account=(?P<sa>\S+)` | sa="secret-age-tracker" [2h]))
-        - refId: C
-          datasourceUid: __expr__
-          relativeTimeRange: {from: 0, to: 0}
-          model:
-            refId: C
-            type: threshold
-            expression: A
-            datasource: {type: __expr__, uid: __expr__}
-            conditions:
-              - evaluator: {type: gt, params: [0]}
-                operator: {type: and}
-                query: {params: [C]}
-                reducer: {type: last, params: []}
-                type: query
-    # Audit watch (tnoff/terraform#191): OCI Audit events made by resource principals. Warns on a refused call and on a
-    # write that is not a known OKE write. Events carry no principal name, so the line gives the operation, status and IP.
-    - uid: oke-utilities-audit-watch-flagged
-      title: Audit Watch Flagged
-      condition: C
-      for: 0s
-      # No matching lines is the normal state.
-      noDataState: OK
-      execErrState: KeepLast
-      notificationSettings:
-        receiver: Discord
-      labels:
-        system: workload-federation
-        component: audit-watch
-      annotations:
-        __dashboardUid__: oke-audit-watch
-        __panelId__: "2"
-        summary: A resource principal was refused, or wrote something unexpected
-        description: >-
-          audit-watch found an OCI Audit event from a resource principal that was DENIED (status 404 NotAuthorizedOrNotFound, 401 or 403) or an UNEXPECTED_WRITE (not a read, not a known OKE write) in the last 15 minutes. Read the warning line in Loki (service_name audit-watch) for the operation, status, source IP and HTTP method. Events from resource principals carry no principal name: match the IP to a pod (kubectl get pods -A -o wide). A denial from a federated workload usually means a policy was removed or the workload asks for more than its grant; a write from an IP that is not an OKE service is worth investigating. Add a legitimate write to KNOWN_WRITE_EVENTS on the CronJob.
-      data:
-        - refId: A
-          datasourceUid: loki
-          relativeTimeRange: {from: 900, to: 0}
-          model:
-            refId: A
-            datasource: {type: loki, uid: loki}
-            editorMode: code
-            queryType: instant
-            expr: sum(count_over_time({service_name="audit-watch"} |~ `audit-watch (DENIED|UNEXPECTED_WRITE)` [15m]))
-        - refId: C
-          datasourceUid: __expr__
-          relativeTimeRange: {from: 0, to: 0}
-          model:
-            refId: C
-            type: threshold
-            expression: A
-            datasource: {type: __expr__, uid: __expr__}
-            conditions:
-              - evaluator: {type: gt, params: [0]}
-                operator: {type: and}
-                query: {params: [C]}
-                reducer: {type: last, params: []}
-                type: query
     # Moved from tnoff/docker-apps (rule secret-rotation-overdue); the query and thresholds are unchanged.
     - uid: oke-utilities-secret-rotation-overdue
       title: Secret Rotation Overdue
@@ -675,6 +493,379 @@ spec:
                 query: {params: [C]}
                 reducer: {type: last, params: []}
                 type: query
+    # Span success rate of the OCIR Cleanup CronJob, from the collector's span metrics. The jobs run every 20 minutes (about 17 spans in 30 minutes), and span metrics
+    # expire 30 minutes after the last span, so the window is 30m. 0.99 and not the 0.95 of a continuous service: with
+    # so few spans one failed span is 2 to 10 percent of the window, and a single failed step is worth knowing about.
+    # The alert stays up until the failed run leaves the window. No spans at all is the spans-absent rule's job.
+    - uid: oke-utilities-ocir-span-success
+      title: OCIR Cleanup Span Success Rate Low
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      labels:
+        system: oke-utilities
+        component: ocir-cleanup-cronjob
+      annotations:
+        __dashboardUid__: oke-ocir-cleanup
+        __panelId__: "1"
+        summary: OCIR Cleanup spans are failing
+        description: >-
+          Fewer than 99% of OCIR Cleanup's spans ended without error over the last 30 minutes. An ocir-cleanup span ended in error: discovering what the cluster runs, the orphan scan, the recommendation or a delete. Check the Error Spans and Warnings and errors panels on the OCIR Cleanup dashboard, or in Tempo: {resource.service.name="ocir-cleanup-cronjob" && status=error}. A stopped CronJob is OCIR Cleanup Stale's job.
+      data:
+        - refId: A
+          datasourceUid: mimir
+          relativeTimeRange: {from: 1800, to: 0}
+          model:
+            refId: A
+            datasource: {type: prometheus, uid: mimir}
+            editorMode: code
+            instant: true
+            range: false
+            expr: >-
+              sum(increase(traces_span_metrics_calls{service_name="ocir-cleanup-cronjob",
+              status_code!="STATUS_CODE_ERROR"}[30m])) /
+              sum(increase(traces_span_metrics_calls{service_name="ocir-cleanup-cronjob"}[30m]))
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: lt, params: [0.99]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query
+    - uid: oke-utilities-ocir-spans-absent
+      title: OCIR Cleanup Spans Missing
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      labels:
+        system: oke-utilities
+        component: ocir-cleanup-cronjob
+      annotations:
+        __dashboardUid__: oke-ocir-cleanup
+        __panelId__: "3"
+        summary: OCIR Cleanup has emitted no spans
+        description: >-
+          No span from ocir-cleanup-cronjob reached the span metrics in the last hour; it runs every 20 minutes. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the OCIR Cleanup dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
+      data:
+        - refId: A
+          datasourceUid: mimir
+          relativeTimeRange: {from: 600, to: 0}
+          model:
+            refId: A
+            datasource: {type: prometheus, uid: mimir}
+            editorMode: code
+            instant: true
+            range: false
+            expr: absent_over_time(traces_span_metrics_calls{service_name="ocir-cleanup-cronjob"}[1h])
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: gt, params: [0]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query
+    - uid: oke-utilities-scan-spans-absent
+      title: Security Scanner Spans Missing
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      labels:
+        system: oke-utilities
+        component: security-scanner
+      annotations:
+        __dashboardUid__: oke-security-scanner
+        __panelId__: "9"
+        summary: Security Scanner has emitted no spans
+        description: >-
+          No span from security-scanner reached the span metrics in the last 36 hours; it runs once a day. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the Security Scanner dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
+      data:
+        - refId: A
+          datasourceUid: mimir
+          relativeTimeRange: {from: 600, to: 0}
+          model:
+            refId: A
+            datasource: {type: prometheus, uid: mimir}
+            editorMode: code
+            instant: true
+            range: false
+            expr: absent_over_time(traces_span_metrics_calls{service_name="security-scanner"}[36h])
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: gt, params: [0]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query
+    - uid: oke-utilities-secret-age-spans-absent
+      title: Secret Age Exporter Spans Missing
+      condition: C
+      for: 0s
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      labels:
+        system: oke-utilities
+        component: secret-age-exporter
+      annotations:
+        __dashboardUid__: oke-secret-age
+        __panelId__: "6"
+        summary: Secret Age Exporter has emitted no spans
+        description: >-
+          No span from secret-age-exporter reached the span metrics in the last 3 hours; it runs once an hour. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the Secret Age dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
+      data:
+        - refId: A
+          datasourceUid: mimir
+          relativeTimeRange: {from: 600, to: 0}
+          model:
+            refId: A
+            datasource: {type: prometheus, uid: mimir}
+            editorMode: code
+            instant: true
+            range: false
+            expr: absent_over_time(traces_span_metrics_calls{service_name="secret-age-exporter"}[3h])
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: gt, params: [0]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query
+---
+# The alert rules of the workload federation apps in this repo (the JWKS publisher, the audit watch and the rpst sidecar), in the
+# workload-federation system folder. Split from the old oke-utilities group, whose folder could not change in place (a group's folderRef
+# is immutable in the operator), so this group has a new name. Same rules, same uids.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: workload-federation-rules
+spec:
+  name: workload-federation-rules
+  folderRef: system-workload-federation
+  interval: 1m
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  rules:
+    # The public key set that OCI verifies ServiceAccount tokens against was found different from the cluster's live one
+    # (tnoff/terraform#191). The publisher REPLACES the hosted file with the live set, so this fires once after something
+    # changed the file and once per legitimate signing-key rotation. A change that was not a rotation is the one thing
+    # worth investigating. Matches both "differs from the cluster's" and "is not a valid key set".
+    - uid: oke-utilities-jwks-key-set-changed
+      title: JWKS Hosted Key Set Changed
+      condition: C
+      for: 0s
+      # No matching lines is the normal state.
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      labels:
+        system: workload-federation
+        component: jwks-publisher-cronjob
+      annotations:
+        __dashboardUid__: oke-jwks-publisher
+        __panelId__: "2"
+        summary: The hosted JWKS key set was replaced by the publisher
+        description: >-
+          The publisher found the public key set different from the cluster's in the last 15 minutes and replaced it. Expected after a cluster signing-key rotation; otherwise something wrote the bucket (anyone who can write it can mint ServiceAccount identities). Check the log line's added/removed kids, the bucket's object versions and audit events.
+      data:
+        - refId: A
+          datasourceUid: loki
+          relativeTimeRange: {from: 900, to: 0}
+          model:
+            refId: A
+            datasource: {type: loki, uid: loki}
+            editorMode: code
+            queryType: instant
+            expr: sum(count_over_time({service_name="jwks-publisher"} |~ `Hosted key set (differs from the cluster|is not a valid key set)` [15m]))
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: gt, params: [0]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query
+    # ServiceAccount-token federation, consumer side (tnoff/terraform#191). The sidecar retries forever with 2s..120s
+    # backoff and a token lasts 3h (refreshed at half), so a broken exchange is invisible until the running token expires.
+    # Attempt 8 is about four minutes of consecutive failures; a blip that heals on its own never gets there.
+    - uid: oke-utilities-rpst-exchange-failing
+      title: RPST Exchange Failing
+      condition: C
+      for: 0s
+      # No matching lines is the normal state.
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      labels:
+        # The sidecar runs in other systems' pods: the alert belongs to the system whose workload cannot get a token (the same
+        # namespace to system mapping as the cluster rules in docker-apps; a namespace with no system is workload-federation's).
+        system: '{{ if or (eq $labels.k8s_namespace_name "discord") (eq $labels.k8s_namespace_name "discord-redis") }}discord{{ else if eq $labels.k8s_namespace_name "hathor" }}hathor{{ else if eq $labels.k8s_namespace_name "backstage" }}backstage{{ else if eq $labels.k8s_namespace_name "monitoring" }}monitoring{{ else if eq $labels.k8s_namespace_name "security-scanner" }}oke-utilities{{ else }}workload-federation{{ end }}'
+        component: rpst-sidecar
+      annotations:
+        __dashboardUid__: oke-rpst-sidecar
+        __panelId__: "6"
+        summary: An rpst sidecar in {{ $labels.k8s_namespace_name }} cannot exchange its ServiceAccount token
+        description: >-
+          A sidecar in the {{ $labels.k8s_namespace_name }} namespace has failed 8+ times in a row in the last 10 minutes (one alert per namespace; the sidecar log line names the pod and ServiceAccount). Its workload keeps the old token until it expires (up to 3h), then loses OCI access. Read the sidecar log line for the HTTP status: 401 usually means the JWKS or the trust (see docs/k8s-workload-federation.md in terraform-admin, failure table), 400 the trust or exchange app, a timeout the network.
+      data:
+        - refId: A
+          datasourceUid: loki
+          relativeTimeRange: {from: 600, to: 0}
+          model:
+            refId: A
+            datasource: {type: loki, uid: loki}
+            editorMode: code
+            queryType: instant
+            expr: sum by (k8s_namespace_name) (count_over_time({service_name="rpst-sidecar"} |~ `RPST exchange failed \(attempt ([89]|[1-9][0-9]+)\)` [10m]))
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: gt, params: [0]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query
+    - uid: oke-utilities-rpst-token-stale
+      title: RPST Token Not Refreshed
+      condition: C
+      for: 15m
+      # No matching series is the normal state. Only oke-utilities' own long-running workload is listed: other systems' ServiceAccounts
+      # are their own systems' rules (tnoff/docker-apps system-<name>-rpst-token-stale). A CronJob's sidecar issues once and goes away.
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      labels:
+        # The sidecar runs in other systems' pods: the alert belongs to the system whose workload cannot get a token (the same
+        # namespace to system mapping as the cluster rules in docker-apps; a namespace with no system is workload-federation's).
+        system: workload-federation
+        component: rpst-sidecar
+      annotations:
+        __dashboardUid__: oke-rpst-sidecar
+        __panelId__: "5"
+        summary: The rpst sidecar of {{ $labels.sa }} has not issued a token in 2h
+        description: >-
+          The sidecar of the {{ $labels.sa }} ServiceAccount (the secret-age-exporter Deployment in security-scanner, which exports the age and expiry of the tracked secrets) issued tokens before but none in the last 2 hours. It refreshes every 90 minutes and a token lasts 3 hours, so its workload loses OCI access about an hour after the last token unless the sidecar recovers. This catches a sidecar that stopped without logging a failure (a hung loop, a pod that lost its sidecar), which RPST Exchange Failing cannot see. kubectl -n security-scanner logs deploy/secret-age-exporter -c rpst-sidecar; deleting the pod is the quick fix. It also fires, up to 5 hours, when the workload was scaled down or removed on purpose.
+      data:
+        - refId: A
+          datasourceUid: loki
+          relativeTimeRange: {from: 600, to: 0}
+          model:
+            refId: A
+            datasource: {type: loki, uid: loki}
+            editorMode: code
+            queryType: instant
+            expr: sum by (sa) (count_over_time({service_name="rpst-sidecar", k8s_namespace_name="security-scanner"} |= `rpst issued` | regexp `service_account=(?P<sa>\S+)` | sa="secret-age-tracker" [3h] offset 2h)) unless sum by (sa) (count_over_time({service_name="rpst-sidecar", k8s_namespace_name="security-scanner"} |= `rpst issued` | regexp `service_account=(?P<sa>\S+)` | sa="secret-age-tracker" [2h]))
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: gt, params: [0]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query
+    # Audit watch (tnoff/terraform#191): OCI Audit events made by resource principals. Warns on a refused call and on a
+    # write that is not a known OKE write. Events carry no principal name, so the line gives the operation, status and IP.
+    - uid: oke-utilities-audit-watch-flagged
+      title: Audit Watch Flagged
+      condition: C
+      for: 0s
+      # No matching lines is the normal state.
+      noDataState: OK
+      execErrState: KeepLast
+      notificationSettings:
+        receiver: Discord
+      labels:
+        system: workload-federation
+        component: audit-watch
+      annotations:
+        __dashboardUid__: oke-audit-watch
+        __panelId__: "2"
+        summary: A resource principal was refused, or wrote something unexpected
+        description: >-
+          audit-watch found an OCI Audit event from a resource principal that was DENIED (status 404 NotAuthorizedOrNotFound, 401 or 403) or an UNEXPECTED_WRITE (not a read, not a known OKE write) in the last 15 minutes. Read the warning line in Loki (service_name audit-watch) for the operation, status, source IP and HTTP method. Events from resource principals carry no principal name: match the IP to a pod (kubectl get pods -A -o wide). A denial from a federated workload usually means a policy was removed or the workload asks for more than its grant; a write from an IP that is not an OKE service is worth investigating. Add a legitimate write to KNOWN_WRITE_EVENTS on the CronJob.
+      data:
+        - refId: A
+          datasourceUid: loki
+          relativeTimeRange: {from: 900, to: 0}
+          model:
+            refId: A
+            datasource: {type: loki, uid: loki}
+            editorMode: code
+            queryType: instant
+            expr: sum(count_over_time({service_name="audit-watch"} |~ `audit-watch (DENIED|UNEXPECTED_WRITE)` [15m]))
+        - refId: C
+          datasourceUid: __expr__
+          relativeTimeRange: {from: 0, to: 0}
+          model:
+            refId: C
+            type: threshold
+            expression: A
+            datasource: {type: __expr__, uid: __expr__}
+            conditions:
+              - evaluator: {type: gt, params: [0]}
+                operator: {type: and}
+                query: {params: [C]}
+                reducer: {type: last, params: []}
+                type: query
     # Span success rate of the JWKS Publisher CronJob, from the collector's span metrics. The jobs run every 10 minutes (about 9 spans in 30 minutes), and span metrics
     # expire 30 minutes after the last span, so the window is 30m. 0.99 and not the 0.95 of a continuous service: with
     # so few spans one failed span is 2 to 10 percent of the window, and a single failed step is worth knowing about.
@@ -759,55 +950,6 @@ spec:
               sum(increase(traces_span_metrics_calls{service_name="audit-watch",
               status_code!="STATUS_CODE_ERROR"}[30m])) /
               sum(increase(traces_span_metrics_calls{service_name="audit-watch"}[30m]))
-        - refId: C
-          datasourceUid: __expr__
-          relativeTimeRange: {from: 0, to: 0}
-          model:
-            refId: C
-            type: threshold
-            expression: A
-            datasource: {type: __expr__, uid: __expr__}
-            conditions:
-              - evaluator: {type: lt, params: [0.99]}
-                operator: {type: and}
-                query: {params: [C]}
-                reducer: {type: last, params: []}
-                type: query
-    # Span success rate of the OCIR Cleanup CronJob, from the collector's span metrics. The jobs run every 20 minutes (about 17 spans in 30 minutes), and span metrics
-    # expire 30 minutes after the last span, so the window is 30m. 0.99 and not the 0.95 of a continuous service: with
-    # so few spans one failed span is 2 to 10 percent of the window, and a single failed step is worth knowing about.
-    # The alert stays up until the failed run leaves the window. No spans at all is the spans-absent rule's job.
-    - uid: oke-utilities-ocir-span-success
-      title: OCIR Cleanup Span Success Rate Low
-      condition: C
-      for: 0s
-      noDataState: OK
-      execErrState: KeepLast
-      notificationSettings:
-        receiver: Discord
-      labels:
-        system: oke-utilities
-        component: ocir-cleanup-cronjob
-      annotations:
-        __dashboardUid__: oke-ocir-cleanup
-        __panelId__: "1"
-        summary: OCIR Cleanup spans are failing
-        description: >-
-          Fewer than 99% of OCIR Cleanup's spans ended without error over the last 30 minutes. An ocir-cleanup span ended in error: discovering what the cluster runs, the orphan scan, the recommendation or a delete. Check the Error Spans and Warnings and errors panels on the OCIR Cleanup dashboard, or in Tempo: {resource.service.name="ocir-cleanup-cronjob" && status=error}. A stopped CronJob is OCIR Cleanup Stale's job.
-      data:
-        - refId: A
-          datasourceUid: mimir
-          relativeTimeRange: {from: 1800, to: 0}
-          model:
-            refId: A
-            datasource: {type: prometheus, uid: mimir}
-            editorMode: code
-            instant: true
-            range: false
-            expr: >-
-              sum(increase(traces_span_metrics_calls{service_name="ocir-cleanup-cronjob",
-              status_code!="STATUS_CODE_ERROR"}[30m])) /
-              sum(increase(traces_span_metrics_calls{service_name="ocir-cleanup-cronjob"}[30m]))
         - refId: C
           datasourceUid: __expr__
           relativeTimeRange: {from: 0, to: 0}
@@ -945,132 +1087,6 @@ spec:
             instant: true
             range: false
             expr: absent_over_time(traces_span_metrics_calls{service_name="audit-watch"}[1h])
-        - refId: C
-          datasourceUid: __expr__
-          relativeTimeRange: {from: 0, to: 0}
-          model:
-            refId: C
-            type: threshold
-            expression: A
-            datasource: {type: __expr__, uid: __expr__}
-            conditions:
-              - evaluator: {type: gt, params: [0]}
-                operator: {type: and}
-                query: {params: [C]}
-                reducer: {type: last, params: []}
-                type: query
-    - uid: oke-utilities-ocir-spans-absent
-      title: OCIR Cleanup Spans Missing
-      condition: C
-      for: 0s
-      noDataState: OK
-      execErrState: KeepLast
-      notificationSettings:
-        receiver: Discord
-      labels:
-        system: oke-utilities
-        component: ocir-cleanup-cronjob
-      annotations:
-        __dashboardUid__: oke-ocir-cleanup
-        __panelId__: "3"
-        summary: OCIR Cleanup has emitted no spans
-        description: >-
-          No span from ocir-cleanup-cronjob reached the span metrics in the last hour; it runs every 20 minutes. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the OCIR Cleanup dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
-      data:
-        - refId: A
-          datasourceUid: mimir
-          relativeTimeRange: {from: 600, to: 0}
-          model:
-            refId: A
-            datasource: {type: prometheus, uid: mimir}
-            editorMode: code
-            instant: true
-            range: false
-            expr: absent_over_time(traces_span_metrics_calls{service_name="ocir-cleanup-cronjob"}[1h])
-        - refId: C
-          datasourceUid: __expr__
-          relativeTimeRange: {from: 0, to: 0}
-          model:
-            refId: C
-            type: threshold
-            expression: A
-            datasource: {type: __expr__, uid: __expr__}
-            conditions:
-              - evaluator: {type: gt, params: [0]}
-                operator: {type: and}
-                query: {params: [C]}
-                reducer: {type: last, params: []}
-                type: query
-    - uid: oke-utilities-scan-spans-absent
-      title: Security Scanner Spans Missing
-      condition: C
-      for: 0s
-      noDataState: OK
-      execErrState: KeepLast
-      notificationSettings:
-        receiver: Discord
-      labels:
-        system: oke-utilities
-        component: security-scanner
-      annotations:
-        __dashboardUid__: oke-security-scanner
-        __panelId__: "9"
-        summary: Security Scanner has emitted no spans
-        description: >-
-          No span from security-scanner reached the span metrics in the last 36 hours; it runs once a day. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the Security Scanner dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
-      data:
-        - refId: A
-          datasourceUid: mimir
-          relativeTimeRange: {from: 600, to: 0}
-          model:
-            refId: A
-            datasource: {type: prometheus, uid: mimir}
-            editorMode: code
-            instant: true
-            range: false
-            expr: absent_over_time(traces_span_metrics_calls{service_name="security-scanner"}[36h])
-        - refId: C
-          datasourceUid: __expr__
-          relativeTimeRange: {from: 0, to: 0}
-          model:
-            refId: C
-            type: threshold
-            expression: A
-            datasource: {type: __expr__, uid: __expr__}
-            conditions:
-              - evaluator: {type: gt, params: [0]}
-                operator: {type: and}
-                query: {params: [C]}
-                reducer: {type: last, params: []}
-                type: query
-    - uid: oke-utilities-secret-age-spans-absent
-      title: Secret Age Exporter Spans Missing
-      condition: C
-      for: 0s
-      noDataState: OK
-      execErrState: KeepLast
-      notificationSettings:
-        receiver: Discord
-      labels:
-        system: oke-utilities
-        component: secret-age-exporter
-      annotations:
-        __dashboardUid__: oke-secret-age
-        __panelId__: "6"
-        summary: Secret Age Exporter has emitted no spans
-        description: >-
-          No span from secret-age-exporter reached the span metrics in the last 3 hours; it runs once an hour. Either it is not running (kubectl get cronjob and its Jobs, or the pods, say which), or it runs and its telemetry is not arriving: check the pod's logs, the collector, and the Secret Age dashboard. The span-success rule cannot see this, because span metrics expire 30 minutes after the last span and an empty result reads as healthy there.
-      data:
-        - refId: A
-          datasourceUid: mimir
-          relativeTimeRange: {from: 600, to: 0}
-          model:
-            refId: A
-            datasource: {type: prometheus, uid: mimir}
-            editorMode: code
-            instant: true
-            range: false
-            expr: absent_over_time(traces_span_metrics_calls{service_name="secret-age-exporter"}[3h])
         - refId: C
           datasourceUid: __expr__
           relativeTimeRange: {from: 0, to: 0}

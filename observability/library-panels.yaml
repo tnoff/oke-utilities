@@ -9,7 +9,7 @@ metadata:
   name: rpst-sidecar-tokens
 spec:
   uid: rpst-sidecar-tokens
-  folderRef: oke-utilities
+  folderRef: system-workload-federation
   instanceSelector:
     matchLabels:
       dashboards: grafana
@@ -23,7 +23,7 @@ metadata:
   name: rpst-sidecar-failures
 spec:
   uid: rpst-sidecar-failures
-  folderRef: oke-utilities
+  folderRef: system-workload-federation
   instanceSelector:
     matchLabels:
       dashboards: grafana
