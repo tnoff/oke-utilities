@@ -1,4 +1,4 @@
-# What Flux applies from this repo (see tnoff/docker-apps#2341). The Grafana Operator turns these resources into a
+# What Flux applies from this repo (see tnoff/docker-apps#2341). The Grafana Operator turns these resources into
 # six dashboards, two library panels and two alert rule groups in the Grafana in the monitoring namespace, in the
 # system-oke-utilities and system-workload-federation folders that tnoff/docker-apps owns (observability/systems/).
 apiVersion: kustomize.config.k8s.io/v1beta1
