@@ -4,3 +4,6 @@ span_metrics:
   enabled: true
   # Set only on the rpst sidecar's refresh span (exhausted on a 3rd failure in a row); the collector keeps both as dimensions.
   extra_labels: [exhausted, namespace]
+# Checks the alert rules and manifests against catalog-info.yaml (observability-lint 0.19.0): a rule names a Component of this file that is in the rule's system, and sits in that system's folder.
+catalog:
+  enabled: true

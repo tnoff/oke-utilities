@@ -168,7 +168,10 @@ metadata:
     and its own distroless image; stands alone, standard library only (no OCI SDK).
     See the README's "RPST sidecar" section.
 spec:
-  type: library
+  # `sidecar`, not `library`: it is no package other code imports but a container that runs inside other workloads' pods,
+  # with its own image and its own alert rules (a pod whose sidecar cannot refresh its token). A rule may name it as its
+  # `component`; observability-lint's catalog check refuses that for a `library`.
+  type: sidecar
   # experimental until the image is pushed and a workload runs it from docker-apps; the
   # consumesApis edge to image-bump is added with the release job that triggers it.
   owner: group:default/admin
