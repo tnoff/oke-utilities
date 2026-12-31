@@ -5,7 +5,7 @@ metadata:
   name: oke-jwks-publisher
 spec:
   uid: oke-jwks-publisher
-  folderRef: oke-utilities
+  folderRef: system-workload-federation
   instanceSelector:
     matchLabels:
       dashboards: grafana
@@ -19,7 +19,7 @@ metadata:
   name: oke-audit-watch
 spec:
   uid: oke-audit-watch
-  folderRef: oke-utilities
+  folderRef: system-workload-federation
   instanceSelector:
     matchLabels:
       dashboards: grafana
@@ -33,7 +33,7 @@ metadata:
   name: oke-ocir-cleanup
 spec:
   uid: oke-ocir-cleanup
-  folderRef: oke-utilities
+  folderRef: system-oke-utilities
   instanceSelector:
     matchLabels:
       dashboards: grafana
@@ -47,7 +47,7 @@ metadata:
   name: oke-rpst-sidecar
 spec:
   uid: oke-rpst-sidecar
-  folderRef: oke-utilities
+  folderRef: system-workload-federation
   instanceSelector:
     matchLabels:
       dashboards: grafana
@@ -61,7 +61,7 @@ metadata:
   name: oke-security-scanner
 spec:
   uid: oke-security-scanner
-  folderRef: oke-utilities
+  folderRef: system-oke-utilities
   instanceSelector:
     matchLabels:
       dashboards: grafana
@@ -75,7 +75,7 @@ metadata:
   name: oke-secret-age
 spec:
   uid: oke-secret-age
-  folderRef: oke-utilities
+  folderRef: system-oke-utilities
   instanceSelector:
     matchLabels:
       dashboards: grafana
