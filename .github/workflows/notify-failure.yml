@@ -70,7 +70,7 @@ jobs:
     permissions:
       actions: read
       id-token: write
-    uses: tnoff/github-workflows/.github/workflows/ci-failure-record.yml@7d605881b79645239419427397b860ff9d0d7569  # ci-failure-record-v1.1.0
+    uses: tnoff/github-workflows/.github/workflows/ci-failure-record.yml@ac710a1d4dd7ff0bb4446ededb4990bb2618a040  # ci-failure-record-v1.1.1
     with:
       source_run_id: ${{ github.event.workflow_run.id }}
       source_run_attempt: ${{ github.event.workflow_run.run_attempt }}
