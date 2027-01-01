@@ -1,4 +1,4 @@
-FROM python:3.15-slim AS trivy-builder
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS trivy-builder
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends curl ca-certificates && \
@@ -19,7 +19,7 @@ RUN curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/${TRIVY_VERSI
 # packages/ocir_cleanup, and scan no longer depends on the OCI SDK at all.
 # oke-scanner-core comes from its pinned core-vX.Y.Z tag tarball
 # (see pyproject.toml), not from packages/core in this checkout.
-FROM python:3.15-slim AS py-builder
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS py-builder
 
 WORKDIR /build
 COPY packages/scan/pyproject.toml packages/scan/pyproject.toml
@@ -28,7 +28,7 @@ COPY packages/scan/src packages/scan/src
 RUN pip install --no-cache-dir --prefix=/install ./packages/scan
 
 
-FROM python:3.15-slim
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 
 # Apply security upgrades only; no build tools needed in the final image.
 RUN apt-get update && \
