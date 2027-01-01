@@ -2,7 +2,7 @@
 #
 # The build stage also runs vet and the tests, so CI's image build (build-rpst-sidecar) is the Go
 # test gate: tox covers only the Python packages.
-FROM golang:1.27.5-bookworm AS go-builder
+FROM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS go-builder
 
 WORKDIR /build
 COPY packages/rpst_sidecar/ ./
@@ -11,7 +11,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$(cat VERSI
 
 
 # Static binary, CA bundle, no shell, no package manager.
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 
 COPY --from=go-builder /out/ /usr/local/bin/
 
