@@ -11,7 +11,7 @@ dependencies = [
     # Tracing only (setup_tracing, OTLP_TRACES_ENABLED). core ships as its own release: pinned to its
     # core-vX.Y.Z tag tarball, bumped by Renovate with the other packages' pins (renovate.json); keep every
     # package on the SAME tag, since tox installs them all in one env.
-    "oke-scanner-core[telemetry] @ https://github.com/tnoff/oke-utilities/archive/refs/tags/core-v0.4.0.tar.gz#subdirectory=packages/core",
+    "oke-scanner-core[telemetry] @ https://github.com/tnoff/oke-utilities/archive/refs/tags/core-v0.5.0.tar.gz#subdirectory=packages/core",
     "oci==2.195.1",
 ]
 
