@@ -16,6 +16,7 @@ from typing import Optional
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.trace import SpanKind, Status, StatusCode
+from kubernetes.client.rest import ApiException
 from oke_scanner_core.image import Image
 from oke_scanner_core.k8s_client import KubernetesClient
 from oke_scanner_core.log_redaction import install_log_redaction
@@ -72,7 +73,21 @@ def _sweep(config: CleanupConfig, notifier: Optional[DiscordNotifier], span):
     with TRACER.start_as_current_span("ocir_cleanup.k8s.discover", kind=SpanKind.CLIENT) as discover:
         discovered_images = k8s_client.get_all_images()
         discover.set_attribute("images", len(discovered_images))
-        discover.set_status(Status(StatusCode.OK))
+        try:
+            charts = k8s_client.get_helm_chart_images()
+        except ApiException as e:
+            # No chart list means no chart repository is swept at all (they are found only through the releases that
+            # name them), so images are still cleaned and no chart version loses its protection. The span is marked
+            # failed so the missing grant or a broken Flux CRD shows up rather than passing as "no charts".
+            logger.error(f"Could not list Helm releases, skipping chart repositories: {e}")
+            discover.record_exception(e)
+            discover.set_status(Status(StatusCode.ERROR, "could not list Helm releases"))
+        else:
+            # A chart version is an OCIR artifact no pod names: the releases that pin or have deployed one are what
+            # protects it, and the release's chart repository is what makes it a repository worth sweeping.
+            discovered_images |= charts
+            discover.set_attribute("charts", len(charts))
+            discover.set_status(Status(StatusCode.OK))
 
     if config.cleanup_repo:
         logger.info(f"Cleanup scoped to repo: {config.cleanup_repo}")
