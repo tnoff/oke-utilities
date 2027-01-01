@@ -219,7 +219,7 @@ jobs:
   trigger-bump-oke-scan:
     name: Trigger docker-apps bump (oke-scan)
     needs: push-image-oke-scan
-    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@9db1100b7ef5d23894d185defefec95d3d12bbda  # trigger-bump-dispatch-v1.1.1
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@668f20e3a38b00dca6c4b9920ffbff822c6d3dac  # trigger-bump-dispatch-v1.2.0
     with:
       bump_source: oke-scan
       image: ${{ needs.push-image-oke-scan.outputs.image }}
@@ -251,7 +251,7 @@ jobs:
   trigger-bump-secret-age-tracker:
     name: Trigger docker-apps bump (secret-age-tracker)
     needs: push-image-secret-age-tracker
-    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@9db1100b7ef5d23894d185defefec95d3d12bbda  # trigger-bump-dispatch-v1.1.1
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@668f20e3a38b00dca6c4b9920ffbff822c6d3dac  # trigger-bump-dispatch-v1.2.0
     with:
       bump_source: secret-age-tracker
       image: ${{ needs.push-image-secret-age-tracker.outputs.image }}
@@ -283,7 +283,7 @@ jobs:
   trigger-bump-ocir-cleanup:
     name: Trigger docker-apps bump (ocir-cleanup)
     needs: push-image-ocir-cleanup
-    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@9db1100b7ef5d23894d185defefec95d3d12bbda  # trigger-bump-dispatch-v1.1.1
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@668f20e3a38b00dca6c4b9920ffbff822c6d3dac  # trigger-bump-dispatch-v1.2.0
     with:
       bump_source: ocir-cleanup
       image: ${{ needs.push-image-ocir-cleanup.outputs.image }}
@@ -315,7 +315,7 @@ jobs:
   trigger-bump-jwks-publisher:
     name: Trigger docker-apps bump (jwks-publisher)
     needs: push-image-jwks-publisher
-    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@9db1100b7ef5d23894d185defefec95d3d12bbda  # trigger-bump-dispatch-v1.1.1
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@668f20e3a38b00dca6c4b9920ffbff822c6d3dac  # trigger-bump-dispatch-v1.2.0
     with:
       bump_source: jwks-publisher
       image: ${{ needs.push-image-jwks-publisher.outputs.image }}
@@ -347,7 +347,7 @@ jobs:
   trigger-bump-rpst-sidecar:
     name: Trigger docker-apps bump (rpst-sidecar)
     needs: push-image-rpst-sidecar
-    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@9db1100b7ef5d23894d185defefec95d3d12bbda  # trigger-bump-dispatch-v1.1.1
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@668f20e3a38b00dca6c4b9920ffbff822c6d3dac  # trigger-bump-dispatch-v1.2.0
     with:
       bump_source: rpst-sidecar
       image: ${{ needs.push-image-rpst-sidecar.outputs.image }}
@@ -379,7 +379,7 @@ jobs:
   trigger-bump-audit-watch:
     name: Trigger docker-apps bump (audit-watch)
     needs: push-image-audit-watch
-    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@9db1100b7ef5d23894d185defefec95d3d12bbda  # trigger-bump-dispatch-v1.1.1
+    uses: tnoff/github-workflows/.github/workflows/trigger-bump-dispatch.yml@668f20e3a38b00dca6c4b9920ffbff822c6d3dac  # trigger-bump-dispatch-v1.2.0
     with:
       bump_source: audit-watch
       image: ${{ needs.push-image-audit-watch.outputs.image }}
