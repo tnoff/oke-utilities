@@ -5,6 +5,12 @@ All notable changes to `ocir-cleanup` (`packages/ocir_cleanup`) are documented i
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2027-01-01
+
+### Changed
+
+- Sweeps the Helm charts Flux HelmReleases pull from OCIR, and protects every chart version a release pins or has deployed, using `oke-scanner-core` 0.5.0. A chart repository is found through its release, so it needs no `OCIR_EXTRA_REPOSITORIES` entry. If the releases cannot be listed (RBAC or Flux absent), the image sweep still runs, no chart repository is swept, and the `ocir_cleanup.k8s.discover` span ends in ERROR.
+
 ## [0.2.5] - 2026-12-31
 
 ### Changed
