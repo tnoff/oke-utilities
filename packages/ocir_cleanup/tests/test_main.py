@@ -2,6 +2,8 @@
 
 import pytest
 from unittest.mock import Mock, patch
+from kubernetes.client.rest import ApiException
+from oke_scanner_core.image import Image
 from ocir_cleanup.main import main, run_cleanup
 
 
@@ -38,6 +40,7 @@ class TestMain:
 
         mock_k8s_instance = Mock()
         mock_k8s_instance.get_all_images.return_value = set()
+        mock_k8s_instance.get_helm_chart_images.return_value = set()
         mock_k8s_client.return_value = mock_k8s_instance
 
         mock_registry_instance = Mock()
@@ -80,6 +83,7 @@ class TestMain:
         mock_k8s_instance = Mock()
         from oke_scanner_core.image import Image
         mock_k8s_instance.get_all_images.return_value = {Image("test.ocir.io/ns/app:v1")}
+        mock_k8s_instance.get_helm_chart_images.return_value = set()
         mock_k8s_client.return_value = mock_k8s_instance
 
         mock_registry_instance = Mock()
@@ -119,6 +123,7 @@ class TestMain:
 
         mock_k8s_instance = Mock()
         mock_k8s_instance.get_all_images.return_value = set()
+        mock_k8s_instance.get_helm_chart_images.return_value = set()
         mock_k8s_client.return_value = mock_k8s_instance
 
         mock_registry_instance = Mock()
@@ -163,6 +168,7 @@ class TestMain:
 
         mock_k8s_instance = Mock()
         mock_k8s_instance.get_all_images.return_value = set()
+        mock_k8s_instance.get_helm_chart_images.return_value = set()
         mock_k8s_client.return_value = mock_k8s_instance
 
         mock_registry_instance = Mock()
@@ -258,6 +264,7 @@ class TestMain:
 
         mock_k8s_instance = Mock()
         mock_k8s_instance.get_all_images.return_value = set()
+        mock_k8s_instance.get_helm_chart_images.return_value = set()
         mock_k8s_client.return_value = mock_k8s_instance
 
         deleted_image = Image("test.ocir.io/ns/app:unknown", digest="sha256:abc")
@@ -301,6 +308,7 @@ class TestRunCleanup:
         non_ocir = Image("docker.io/library/postgres:16")
         mock_k8s_instance = Mock()
         mock_k8s_instance.get_all_images.return_value = {target, other, non_ocir}
+        mock_k8s_instance.get_helm_chart_images.return_value = set()
         mock_k8s_client.return_value = mock_k8s_instance
 
         mock_registry_instance = Mock()
@@ -338,6 +346,7 @@ class TestRunCleanup:
 
         mock_k8s_instance = Mock()
         mock_k8s_instance.get_all_images.return_value = set()
+        mock_k8s_instance.get_helm_chart_images.return_value = set()
         mock_k8s_client.return_value = mock_k8s_instance
 
         mock_registry_instance = Mock()
@@ -366,6 +375,7 @@ class TestRunCleanup:
         discovered = {Image("iad.ocir.io/tnoff/a:v1")}
         mock_k8s_instance = Mock()
         mock_k8s_instance.get_all_images.return_value = discovered
+        mock_k8s_instance.get_helm_chart_images.return_value = set()
         mock_k8s_client.return_value = mock_k8s_instance
 
         mock_registry_instance = Mock()
@@ -379,3 +389,60 @@ class TestRunCleanup:
         call = mock_registry_instance.get_old_ocir_images.call_args
         assert call.args[0] == discovered
         assert call.kwargs["extra_repositories"] == ["tnoff/extra_repo"]
+
+    @patch('ocir_cleanup.main.KubernetesClient')
+    @patch('ocir_cleanup.main.RegistryClient')
+    def test_run_cleanup_protects_and_sweeps_chart_versions(self, mock_registry_client, mock_k8s_client):
+        """Chart versions from HelmReleases join the discovered images, so their repos are swept and versions kept."""
+        pod_image = Image("iad.ocir.io/tnoff/app:v1")
+        chart = Image("iad.ocir.io/tnoff/app-chart:0.3.4")
+        mock_k8s_client.return_value.get_all_images.return_value = {pod_image}
+        mock_k8s_client.return_value.get_helm_chart_images.return_value = {chart}
+        registry = mock_registry_client.return_value
+        registry.oci_registry = "iad.ocir.io"
+        registry.get_old_ocir_images.return_value = []
+        registry.get_orphaned_manifests.return_value = []
+        config = Mock(cleanup_repo="", ocir_cleanup_enabled=False, ocir_cleanup_keep_count=5,
+                      ocir_extra_repositories=[], discord_webhook_url="")
+
+        run_cleanup(config, notifier=None)
+
+        assert registry.get_old_ocir_images.call_args.args[0] == {pod_image, chart}
+        assert registry.get_orphaned_manifests.call_args.args[0] == {pod_image, chart}
+
+    @patch('ocir_cleanup.main.KubernetesClient')
+    @patch('ocir_cleanup.main.RegistryClient')
+    def test_run_cleanup_scoped_to_a_chart_repo_sweeps_it(self, mock_registry_client, mock_k8s_client):
+        """CLEANUP_REPO naming a chart repository keeps that repo's pinned versions and skips the others."""
+        chart = Image("iad.ocir.io/tnoff/app-chart:0.3.4")
+        other = Image("iad.ocir.io/tnoff/other-chart:1.0.0")
+        mock_k8s_client.return_value.get_all_images.return_value = set()
+        mock_k8s_client.return_value.get_helm_chart_images.return_value = {chart, other}
+        registry = mock_registry_client.return_value
+        registry.oci_registry = "iad.ocir.io"
+        registry.get_old_ocir_images.return_value = []
+        registry.get_orphaned_manifests.return_value = []
+        config = Mock(cleanup_repo="tnoff/app-chart", ocir_cleanup_enabled=False, ocir_cleanup_keep_count=5,
+                      ocir_extra_repositories=[], discord_webhook_url="")
+
+        run_cleanup(config, notifier=None)
+
+        assert registry.get_old_ocir_images.call_args.args[0] == {chart}
+
+    @patch('ocir_cleanup.main.KubernetesClient')
+    @patch('ocir_cleanup.main.RegistryClient')
+    def test_run_cleanup_skips_charts_when_releases_cannot_be_listed(self, mock_registry_client, mock_k8s_client):
+        """A refused list leaves the image sweep running and sweeps no chart repository."""
+        pod_image = Image("iad.ocir.io/tnoff/app:v1")
+        mock_k8s_client.return_value.get_all_images.return_value = {pod_image}
+        mock_k8s_client.return_value.get_helm_chart_images.side_effect = ApiException(status=403)
+        registry = mock_registry_client.return_value
+        registry.oci_registry = "iad.ocir.io"
+        registry.get_old_ocir_images.return_value = []
+        registry.get_orphaned_manifests.return_value = []
+        config = Mock(cleanup_repo="", ocir_cleanup_enabled=False, ocir_cleanup_keep_count=5,
+                      ocir_extra_repositories=[], discord_webhook_url="")
+
+        run_cleanup(config, notifier=None)
+
+        assert registry.get_old_ocir_images.call_args.args[0] == {pod_image}

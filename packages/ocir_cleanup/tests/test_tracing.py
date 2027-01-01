@@ -3,6 +3,7 @@
 from unittest.mock import Mock, patch
 
 import pytest
+from kubernetes.client.rest import ApiException
 from opentelemetry.trace import SpanKind, StatusCode
 from oke_scanner_core.image import Image
 from ocir_cleanup.main import main, run_cleanup
@@ -24,6 +25,7 @@ def recommendation(*tags):
 def registry():
     with patch('ocir_cleanup.main.KubernetesClient') as k8s, patch('ocir_cleanup.main.RegistryClient') as client:
         k8s.return_value.get_all_images.return_value = {Image('iad.ocir.io/tnoff/app:5')}
+        k8s.return_value.get_helm_chart_images.return_value = {Image('iad.ocir.io/tnoff/app-chart:0.3.4')}
         client.return_value.oci_registry = 'iad.ocir.io'
         client.return_value.get_old_ocir_images.return_value = [recommendation('1', '2')]
         client.return_value.get_orphaned_manifests.return_value = [recommendation('sha256-3')]
@@ -38,8 +40,8 @@ def test_a_dry_run_recommends_and_deletes_nothing(base_config, registry, spans):
 
     root = one(spans, 'ocir_cleanup.run')
     assert root.kind == SpanKind.INTERNAL
-    assert dict(root.attributes) == {'enabled': False, 'repos': 1, 'recommended': 2, 'deleted': 0}
-    assert dict(one(spans, 'ocir_cleanup.k8s.discover').attributes) == {'images': 1}
+    assert dict(root.attributes) == {'enabled': False, 'repos': 2, 'recommended': 2, 'deleted': 0}
+    assert dict(one(spans, 'ocir_cleanup.k8s.discover').attributes) == {'images': 1, 'charts': 1}
     assert dict(one(spans, 'ocir_cleanup.recommend').attributes) == {'recommended': 2}
     assert dict(one(spans, 'ocir_cleanup.orphans').attributes) == {'orphaned': 1}
     assert not [span for span in spans.get_finished_spans() if span.name == 'ocir_cleanup.delete']
@@ -57,7 +59,7 @@ def test_an_enabled_sweep_deletes_in_two_phases(base_config, registry, spans):
     assert dict(one(spans, 'ocir_cleanup.delete', phase='orphans').attributes) == {'phase': 'orphans', 'images': 1}
     assert one(spans, 'ocir_cleanup.delete', phase='tags').kind == SpanKind.CLIENT
     root = one(spans, 'ocir_cleanup.run')
-    assert dict(root.attributes) == {'enabled': True, 'repos': 1, 'recommended': 2, 'deleted': 3}
+    assert dict(root.attributes) == {'enabled': True, 'repos': 2, 'recommended': 2, 'deleted': 3}
     assert len([span for span in spans.get_finished_spans() if span.name == 'ocir_cleanup.discord.notify']) == 2
     # A clean sweep ends every span OK: none is left UNSET
     assert {span.status.status_code for span in spans.get_finished_spans()} == {StatusCode.OK}
@@ -89,3 +91,15 @@ def test_spans_are_flushed_even_when_the_sweep_raises(_setup, config, _logging, 
     root = one(spans, 'ocir_cleanup.run')
     assert root.status.status_code == StatusCode.ERROR
     assert one(spans, 'ocir_cleanup.recommend').status.status_code == StatusCode.ERROR
+
+
+def test_a_refused_release_list_fails_the_discover_span_and_the_sweep_carries_on(base_config, registry, spans):
+    with patch('ocir_cleanup.main.KubernetesClient') as k8s:
+        k8s.return_value.get_all_images.return_value = {Image('iad.ocir.io/tnoff/app:5')}
+        k8s.return_value.get_helm_chart_images.side_effect = ApiException(status=403)
+        run_cleanup(base_config, None)
+
+    discover = one(spans, 'ocir_cleanup.k8s.discover')
+    assert discover.status.status_code == StatusCode.ERROR
+    assert dict(discover.attributes) == {'images': 1}
+    assert one(spans, 'ocir_cleanup.run').status.status_code == StatusCode.OK

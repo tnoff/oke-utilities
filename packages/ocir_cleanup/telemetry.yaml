@@ -33,9 +33,13 @@ spans:
     kind: client
   ocir_cleanup.k8s.discover:
     attributes:
+      charts:
+        unbounded: a count for one run; span attribute only, never a metric label
       images:
         unbounded: a count for one run; span attribute only, never a metric label
     description: List the images running in the cluster (pods in the cleaned namespaces)
+      and the chart versions Flux HelmReleases use (`charts`); an error status means
+      the releases could not be listed and no chart is swept
     kind: client
   ocir_cleanup.orphans:
     attributes:
