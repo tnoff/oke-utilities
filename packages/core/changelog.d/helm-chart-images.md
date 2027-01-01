@@ -1,1 +1,0 @@
-Added `KubernetesClient.get_helm_chart_images()`: the chart versions Flux HelmReleases pin or have deployed, as OCI image references, so a registry sweep can protect charts the way it protects the images pods name. It raises on an API failure rather than returning a partial answer.

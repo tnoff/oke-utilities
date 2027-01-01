@@ -5,6 +5,12 @@ All notable changes to `oke-scanner-core` (`packages/core`) are documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2027-01-01
+
+### Changed
+
+- Added `KubernetesClient.get_helm_chart_images()`: the chart versions Flux HelmReleases pin or have deployed, as OCI image references, so a registry sweep can protect charts the way it protects the images pods name. It raises on an API failure rather than returning a partial answer.
+
 ## [0.4.0] - 2026-12-19
 
 ### Changed
