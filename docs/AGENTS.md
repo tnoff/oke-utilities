@@ -154,6 +154,7 @@ The `if __name__ == "__main__":` guard is marked `# pragma: no cover` (standard 
 - `KubernetesClient(namespaces, exclude_namespaces)` — takes the two discovery-scope lists directly, not a `Config` object, so it doesn't depend on any package's own Config shape.
 - Calls `oke_scanner_core.k8s_auth.load_k8s_config()` for the incluster/kubeconfig-fallback bootstrap (see below) rather than inlining it.
 - `get_all_images()` enumerates namespaces (configured set or all-minus-exclusions), then collects images from regular + init containers across all pods.
+- `get_helm_chart_images()` (core 0.5.0) lists Flux `HelmRepository` (`source.toolkit.fluxcd.io/v1`) and `HelmRelease` (`helm.toolkit.fluxcd.io/v2`) objects cluster-wide and returns the chart versions releases pin or have deployed (`status.history`) as OCI `Image`s, so a registry sweep can protect charts, which no pod names. It raises `ApiException` on a failed list (including Flux absent or a missing RBAC grant) rather than returning a partial answer. Only OCI repositories and `spec.chart` releases count.
 - Still carries the `kubernetes==36.0.0` bearer-token mirror workaround (`api_key['authorization']` → `api_key['BearerToken']`) — a no-op once upstream's naming agrees, so it's safe to leave even if the bug gets fixed.
 
 ### `packages/core/src/oke_scanner_core/image.py`

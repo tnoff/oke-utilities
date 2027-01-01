@@ -216,3 +216,110 @@ class TestKubernetesClient:
 
         with pytest.raises(ApiException):
             k8s.get_all_images()
+
+
+class TestHelmChartImages:
+    """Chart versions named by Flux HelmReleases."""
+
+    @pytest.fixture
+    def k8s(self):
+        """A client whose custom-objects API returns what each test sets."""
+        with patch('oke_scanner_core.k8s_client.load_k8s_config'), \
+             patch('oke_scanner_core.k8s_client.client.CoreV1Api'), \
+             patch('oke_scanner_core.k8s_client.client.CustomObjectsApi'):
+            return KubernetesClient([], [])
+
+    @staticmethod
+    def _serve(k8s, repositories, releases):
+        """Make list_cluster_custom_object answer by kind."""
+        def listing(group, _version, plural):
+            assert group in ("source.toolkit.fluxcd.io", "helm.toolkit.fluxcd.io")
+            return {"items": repositories if plural == "helmrepositories" else releases}
+        k8s.custom_objects.list_cluster_custom_object.side_effect = listing
+
+    @staticmethod
+    def _repo(name="tnoff-ocir", namespace="flux-system", url="oci://iad.ocir.io/tnoff"):
+        return {"metadata": {"name": name, "namespace": namespace}, "spec": {"url": url}}
+
+    @staticmethod
+    def _release(chart="app-chart", version="1.2.3", history=(), namespace="apps", source=None):
+        return {
+            "metadata": {"name": "app", "namespace": namespace},
+            "spec": {"chart": {"spec": {
+                "chart": chart, "version": version,
+                "sourceRef": source or {"kind": "HelmRepository", "name": "tnoff-ocir", "namespace": "flux-system"},
+            }}},
+            "status": {"history": [{"chartVersion": v} for v in history]},
+        }
+
+    def test_pinned_version_and_history_are_returned(self, k8s):
+        """The pinned version and the versions Helm has deployed are all named."""
+        self._serve(k8s, [self._repo()], [self._release(version="1.2.3", history=["1.2.3", "1.2.2"])])
+
+        names = {im.full_name for im in k8s.get_helm_chart_images()}
+
+        assert names == {"iad.ocir.io/tnoff/app-chart:1.2.3", "iad.ocir.io/tnoff/app-chart:1.2.2"}
+
+    def test_repo_name_is_the_oci_repo_the_sweep_scans(self, k8s):
+        """The image parses to the registry and repository ocir_cleanup compares against."""
+        self._serve(k8s, [self._repo()], [self._release()])
+
+        image = next(iter(k8s.get_helm_chart_images()))
+
+        assert (image.registry, image.repo_name, image.tag) == ("iad.ocir.io", "tnoff/app-chart", "1.2.3")
+        assert image.is_ocir_image
+
+    def test_version_range_is_resolved_only_through_history(self, k8s):
+        """A range names no version, so only what the release deployed is protected."""
+        self._serve(k8s, [self._repo()], [self._release(version="1.x", history=["1.4.0"])])
+
+        names = {im.full_name for im in k8s.get_helm_chart_images()}
+
+        assert names == {"iad.ocir.io/tnoff/app-chart:1.4.0"}
+
+    def test_build_metadata_plus_becomes_underscore(self, k8s):
+        """Helm pushes 1.0.0+build as the tag 1.0.0_build."""
+        self._serve(k8s, [self._repo()], [self._release(version="1.0.0+build")])
+
+        names = {im.full_name for im in k8s.get_helm_chart_images()}
+
+        assert names == {"iad.ocir.io/tnoff/app-chart:1.0.0_build"}
+
+    def test_source_namespace_defaults_to_the_release_namespace(self, k8s):
+        """A sourceRef without a namespace resolves in the release's own namespace."""
+        self._serve(k8s, [self._repo(namespace="apps")], [self._release(
+            namespace="apps", source={"kind": "HelmRepository", "name": "tnoff-ocir"})])
+
+        assert len(k8s.get_helm_chart_images()) == 1
+
+    @pytest.mark.parametrize("repos,source", [
+        ([{"metadata": {"name": "tnoff-ocir", "namespace": "flux-system"}, "spec": {"url": "https://charts.example"}}], None),
+        ([], None),
+        ([{"metadata": {"name": "tnoff-ocir", "namespace": "flux-system"}, "spec": {"url": "oci://iad.ocir.io/tnoff"}}],
+         {"kind": "GitRepository", "name": "tnoff-ocir", "namespace": "flux-system"}),
+    ])
+    def test_releases_without_an_oci_helm_repository_are_skipped(self, k8s, repos, source):
+        """HTTP repositories, unknown repositories and other source kinds name nothing in a registry."""
+        self._serve(k8s, repos, [self._release(source=source)])
+
+        assert k8s.get_helm_chart_images() == set()
+
+    def test_release_without_a_chart_is_skipped(self, k8s):
+        """A release that uses chartRef (no spec.chart) has nothing to name here."""
+        release = {"metadata": {"name": "app", "namespace": "apps"}, "spec": {"chartRef": {"name": "x"}}}
+        self._serve(k8s, [self._repo()], [release])
+
+        assert k8s.get_helm_chart_images() == set()
+
+    def test_trailing_slash_on_the_repository_url_is_ignored(self, k8s):
+        """oci://host/ns/ and oci://host/ns name the same registry path."""
+        self._serve(k8s, [self._repo(url="oci://iad.ocir.io/tnoff/")], [self._release()])
+
+        assert {im.full_name for im in k8s.get_helm_chart_images()} == {"iad.ocir.io/tnoff/app-chart:1.2.3"}
+
+    def test_api_failure_is_raised(self, k8s):
+        """A failed list must not look like "no charts": the caller decides what that means."""
+        k8s.custom_objects.list_cluster_custom_object.side_effect = ApiException(status=403)
+
+        with pytest.raises(ApiException):
+            k8s.get_helm_chart_images()
